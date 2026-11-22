@@ -95,7 +95,7 @@
             "all": [{ "field": "suit.oxy_pri_pressure", "op": ">=", "value": 2950 }],
             "hold_ms": 2000
           },
-          "notes": "NASA's text says > 3000 psi, but the TSS simulation caps the tank at exactly 3000, so a strict > 3000 never passes. 2950 is the threshold the 2025-26 procedure used. Change this number when NASA confirms."
+          "notes": "NASA's text says > 3000 psi, but TSS tank pressure cannot exceed 3000, so a strict > 3000 never passes. 2950 is the threshold the 2025-26 procedure used. Change this number when NASA confirms."
         },
         {
           "id": "egress.prep_o2.7",

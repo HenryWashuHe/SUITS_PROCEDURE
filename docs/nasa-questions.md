@@ -26,7 +26,7 @@ Everything under "What we found" comes from reading and running the TSS at `SUIT
 
 ### 4. Which way round are DCU OXY, FAN and CO2?
 
-- **What we found.** The README's peripheral table says false = PRI and true = SEC for OXYGEN, FAN and CO2, and the TSS web page labels the switches the same way. The README's telemetry table says 0 = SEC and 1 = PRI, and the TSS simulation code treats true as primary.
+- **What we found.** The README's peripheral table says false = PRI and true = SEC for OXYGEN, FAN and CO2, and the TSS web page labels the switches the same way. The README's telemetry table says 0 = SEC and 1 = PRI, and the TSS simulation code treats true as primary. Last year's TSS used true = PRI throughout, so the telemetry table may simply not have been updated.
 - **Question.** For each of OXY, FAN and CO2, what does the physical DCU report in each position? Is "CO2 – A" in the procedure the same as the primary scrubber?
 - **Why it matters.** Six of the 26 egress steps check one of these three switches.
 
@@ -45,7 +45,7 @@ Everything under "What we found" comes from reading and running the TSS at `SUIT
 
 ### 7. Egress thresholds
 
-- **What we found.** The mission description says "wait until primary O2 tank > 3000 psi". Tank pressure in TSS is storage × 30 and stops at exactly 3000, so "> 3000" can never be true. Last year's procedure said "> 2950 psi". "SUIT pressure, O2 pressure = 4" needs a tolerance.
+- **What we found.** The mission description says "wait until primary O2 tank > 3000 psi". Tank pressure in TSS is storage × 30 and cannot exceed 3000, so "> 3000" can never be true. Last year's procedure said "> 2950 psi". "SUIT pressure, O2 pressure = 4" needs a tolerance.
 - **Question.** What are the intended thresholds and tolerances?
 
 ### 8. Errors in the README examples and payloads

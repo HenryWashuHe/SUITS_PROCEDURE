@@ -58,8 +58,10 @@ TSS drops, with no reply, any packet that is shorter than 11 bytes, whose length
 - **Subscriptions.** DCU and UIA can be subscribed at any time and cannot be unsubscribed over UDP. The payload devices (3 to 6) share one slot; subscribing to one replaces the other.
 - **Subscriptions belong to the group, not the device.** Every team device in the same group receives every subscribed stream, and a Subscribe or Unsubscribe from one device changes what all of them receive. (`src/groups.c:399-431`)
 - **One socket.** TSS sends Acks and telemetry to the address and port your last valid packet came from. Send and receive on the same socket.
-- **Acks are not matched to requests.** They carry no sequence number and arrive mixed in with telemetry, 0.2 to 1.1 s after the request (measured). Dispatch on device ID and message code.
-- **No keepalive and no expiry.** But a TSS restart, or staff moving the group to another team, silently clears subscriptions. Re-send Subscribe for DCU and UIA every few seconds; it is harmless to repeat.
+- **Acks are not matched to requests.** They carry no sequence number and arrive mixed in with telemetry, up to 1.1 s after the request (measured). Dispatch on device ID and message code.
+- **Not everything on the socket is a header packet.** TSS can answer an odd datagram with a bare 4-byte status word. The receive loop must skip anything that fails validation, not stop.
+- **No keepalive and no expiry.** But subscriptions are cleared silently by a TSS restart, by staff moving the group to another team, and by staff toggling them on the web page. Re-send Subscribe for DCU and UIA every few seconds; it is harmless to repeat, and it is the only health check there is.
+- **A restart wipes everything.** TSS copies its template over every team's state at start: switches, position and payload progress all return to defaults.
 - **Identity is the IP address.** A device is recognised by source IPv4 address. A new address appears as a new unassigned device and gets Ack 1 until staff assign it.
 - **One device per team is not enforced.** The README states it as a rule; the code lets any number of devices join a group. (`src/groups.c:50-71`)
 - **Teams only read.** TSS ignores every message code from a team except 1 and 2.
@@ -108,7 +110,8 @@ Each byte is the raw value TSS holds: 0 or 1, never inverted. (`src/data.c:1383-
 Two things to handle in the adapter:
 
 - **Battery.** Byte 0 is always 0 whatever the switch says (measured). Never read 0 as `LOCAL`: that would pass "BATT – LOCAL" falsely.
-- **Polarity of OXY, FAN and CO2.** NASA's sources disagree. The README's peripheral table and the TSS web UI say 0 is PRI. The README's packet table and TSS's own simulation code say 1 is PRI. The table above follows the web UI, because that is what a developer sees when flipping switches in testing. Keep the mapping in one table in the adapter so it can be flipped in one place.
+- **Polarity of OXY, FAN and CO2.** NASA's sources disagree. The README's peripheral table and the TSS web UI say 0 is PRI. The README's packet table and TSS's own simulation code say 1 is PRI. In last year's TSS, 1 was PRI everywhere; this year the web UI and the peripheral table were both changed to 0 is PRI, which suggests the packet table and simulation code were left behind. The table above therefore follows the web UI, which is also what a developer sees when flipping switches in testing. Keep the mapping in one table in the adapter so it can be flipped in one place.
+- **Values may arrive as numbers.** A switch written over HTTP as `1` is stored as the number 1, not `true`. A JSON reader must accept either for a flag.
 
 ## 4. Suit telemetry and the simulation
 
@@ -136,9 +139,9 @@ Two things to handle in the adapter:
 
 What the current build does (all measured):
 
-- **The simulation ignores every UIA and DCU switch.** Nine functions that connect switches to telemetry return immediately because of an inverted check (`src/data.c:354, 372, 424, 510, 716, 735, 810, 864, 919`). Venting, tank fill, suit pressurization, fan and scrubber switching, and error effects never run.
+- **The simulation ignores every UIA and DCU switch.** The functions that connect switches to telemetry return immediately because of an inverted check (`src/data.c:354, 372, 424, 510, 716, 735, 810, 864, 919`). Venting, tank fill, suit pressurization, fan and scrubber switching, and error effects never run.
 - **The egress wait steps cannot complete.** "Tanks < 10 psi" and "suit pressure = 4" never become true. Rehearsing egress needs our own mock.
-- **Tank pressure is storage × 30**, so it tops out at exactly 3000 psi. "> 3000 psi" can never pass; the 2025-26 procedure used "> 2950 psi".
+- **Tank pressure is storage × 30**, so it cannot exceed 3000 psi, and "> 3000 psi" can never pass. The 2025-26 procedure used "> 2950 psi". In this build the tanks only drain: about 2999.6 psi at start, then falling.
 - **Values are placeholders until the EVA is started.** Before start and after reset, tank pressures, heart rate and suit pressures read 0. Do not raise alerts until `status.started` is true.
 - **Several values sit outside NASA's ranges permanently**: `coolant_storage` 0, `suit_pressure_oxy` 0. Heart rate swings between about 145 and 161.
 - **`eva_elapsed_time` counts simulation ticks**, about one per 1.2 s. Keep our own clock.
@@ -170,6 +173,8 @@ TSS answers one request per loop pass, so about one reply every 1.1 s (measured)
 - `GET /data/instances/<team>/EVA.json` returns the whole state in one request. This is what NASA's own web UI polls.
 - `GET /data/groups.json` shows each registered device with its group, team and subscriptions.
 - `POST /` with body `team=<n>&eva.uia.eva_power=true` sets a value, and `eva.status.started=true` or `false` starts or resets the simulation. `POST /groups` assigns devices. None of it is authenticated. Use these in test scripts only, never in the app.
+- The reply to a successful `POST /` is `304`, and it is also `304` when the field name is misspelled and nothing changed. Read the state back to confirm.
+- **Requests that can crash TSS.** Never send legacy command 2020 or any `spec.*` route, and always send an exact `Content-Length: ` header on a POST. Each of these reaches code that reads memory it should not.
 
 ### Running TSS for development
 

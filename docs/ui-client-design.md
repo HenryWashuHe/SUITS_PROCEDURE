@@ -161,7 +161,7 @@ A feature team's whole integration is: read `IMissionState`, subscribe to its ow
 
 - **MVVM with plain C#.** A small `ViewBase<T>` handles binding and unbinding; view models expose properties, a `Changed` event and command methods.
 - **Kit wraps MRTK3 once.** Each kit part is a thin component over an MRTK3 class that the source confirms: `StatefulInteractable` and `PressableButton` for tap and press, `Follow` for floating panels, `DialogPool` for dialogs, the keyword and text-to-speech subsystems for voice. See [ui-kit.md](ui-kit.md).
-- **Links off the main thread.** `System.Net.Sockets.UdpClient` for TSS and a WebSocket client for the laptop, each receiving on a background task and delivering through a main-thread queue.
+- **Links off the main thread.** `System.Net.Sockets.UdpClient` for TSS and `System.Net.WebSockets.ClientWebSocket` for the laptop, each receiving on a background task and delivering through a main-thread queue. Messages are parsed with Newtonsoft JSON into plain classes.
 - **Procedures as data.** The engine and the fallback engine both run [`procedures/*.json`](../procedures/). A shared set of test cases keeps the two in agreement.
 - **Mock first.** A scripted mission-state feed stands in for TSS and the laptop, because the current TSS build cannot complete an egress (its simulation ignores switches).
 
@@ -258,6 +258,7 @@ A feature team's whole integration is: read `IMissionState`, subscribe to its ow
 |---|---|---|
 | Suit telemetry route; two devices per team; DCU battery byte; DCU polarity | NASA, through mission leads | NASA orientation, Dec 10 |
 | Does HoloLens 2 track gloved hands well enough for pinch? | Build owners, on device | Dec 13 |
+| Do `UdpClient` and `ClientWebSocket` work in the headset build? Neither is confirmed on the device yet. | Build owners, with a one-scene test | Dec 13 |
 | Port and discovery for the laptop WebSocket | Backend owner | Nov 29 |
 | Where the Unity project and the shared layers live | Mission leads | Nov 29 |
 

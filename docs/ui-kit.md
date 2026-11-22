@@ -10,7 +10,9 @@ Sources: the MRTK3 repository (`MixedRealityToolkit/MixedRealityToolkit-Unity`, 
 |---|---|
 | Packages | `org.mixedrealitytoolkit.*` (core, input, uxcore, uxcomponents, spatialmanipulation, standardassets, windowsspeech) |
 | XR Interaction Toolkit | Use **2.x**; the MRTK3 sample project pins 2.6.3. The MRTK3 README says 3.0, but every package manifest and all the code are 2.x. |
-| Scene | `MRTK XR Rig` prefab, no other Main Camera, plus `MRTKInputSimulator` for the editor |
+| Scene | `MRTK XR Rig.prefab`, no other Main Camera, `MRTKInputSimulator` for the editor, and an EventSystem (the rig has none; copy `EventSystem.prefab` from the MRTK3 sample project) |
+| MRTK profile | A fresh project has no profile assigned. Create our own `MRTKProfile` asset and assign it on both tabs of **Project Settings > MRTK3**: Standalone (used by the Mac editor) and UWP (used by the headset build). |
+| UWP capabilities | Microphone, InternetClient, InternetClientServer, PrivateNetworkClientServer (local network), GazeInput, SpatialPerception, WebCam |
 | UI | Canvas-based (`uxcomponents`), which MRTK3 recommends over its non-canvas set |
 | Canvas | Create with **GameObject > UI > MRTK > Canvas**: world space, scale 0.001, so 1 unit = 1 mm. A plain Unity canvas does not respond to hands. |
 | Standard button | `Action Button.prefab`, 32 × 32 mm |
@@ -31,7 +33,8 @@ Any object with a collider and a `StatefulInteractable` (or its subclass `Pressa
 | Mouse | Click | Yes, on controls with `UGUIInputAdapter` |
 
 - **Near and far switch by themselves.** Within about 10 cm of a control, the hand's ray and gaze-pinch turn off and finger press turns on.
-- **Pinch needs a ready pose.** The palm must be raised into view (within 45° of straight ahead) and facing away. A pinch with the hand low or turned does nothing.
+- **The hand has to be posed for pinch to count.** The far ray works only while the palm faces away from the user. Gaze + pinch is stricter: the hand must also be raised into view, within 45° of straight ahead.
+- **Only gaze dwell and voice need no hand at all.** Far-ray dwell still needs a tracked hand with the palm facing away.
 - **A release during tracking loss does not click.** This is MRTK3's design, and it is why every kit control also takes a voice phrase.
 
 ## 3. The parts
@@ -72,20 +75,24 @@ public class Tappable : MonoBehaviour
     private StatefulInteractable interactable;
 
     private void Awake() => interactable = GetComponent<StatefulInteractable>();
-    private void OnEnable() => interactable.OnClicked.AddListener(Tapped.Invoke);
-    private void OnDisable() => interactable.OnClicked.RemoveListener(Tapped.Invoke);
+    private void OnEnable() => interactable.OnClicked.AddListener(HandleClicked);
+    private void OnDisable() => interactable.OnClicked.RemoveListener(HandleClicked);
+    private void HandleClicked() => Tapped.Invoke();
 }
 ```
 
 For visuals, the UI team reads `GetSelectionProgress()` (0 to 1) and the hover flags `IsRayHovered`, `IsPokeHovered`, `IsGazeHovered`.
 
-To limit how a control can be activated, for example no far ray on a critical button:
+To limit how a control can be activated, for example finger press only on a critical button:
 
 ```csharp
-interactable.DisableInteractorType(typeof(IRayInteractor));
-interactable.DisableInteractorType(typeof(IGazePinchInteractor));
+interactable.DisableInteractorType(typeof(IRayInteractor));        // no far ray
+interactable.DisableInteractorType(typeof(IGazePinchInteractor));  // no gaze + pinch
+interactable.DisableInteractorType(typeof(IGrabInteractor));       // no near pinch (PressableButton already does this)
 interactable.AllowSelectByVoice = false;
 ```
+
+Set the keyword and these options in the Inspector or in `Start`. Changing them later re-registers the control and cancels any press in progress.
 
 ### Finger-press button
 
@@ -146,10 +153,23 @@ Voice and dwell hold a selection for only 0.3 s, so they can never complete a ho
 
 ### VoiceCommands
 
-- MRTK3 routes speech through a keyword recognition subsystem. Its only implementation is Windows speech, so it runs on the headset and in a Windows editor, never on macOS.
-- The kit wraps it in `IVoiceCommands.Register(phrase, handler)`. On a Mac the stand-in maps each phrase to a keyboard key, so a feature can be developed and tested without speech.
-- In the rig, the `MRTK Speech` object is inactive by default, and the subsystem must be ticked in **Project Settings > MRTK3**. Until both are done, voice does nothing and reports no error.
-- A phrase registered through a control (`Tappable`) follows the "see it, say it" rule: the label on the button is the phrase.
+MRTK3 routes speech through a keyword recognition subsystem. Its only implementation is Windows speech, so it runs on the headset and in a Windows editor. On macOS the subsystem never registers and the helper below returns null.
+
+```csharp
+using MixedReality.Toolkit;
+using MixedReality.Toolkit.Subsystems;
+
+IKeywordRecognitionSubsystem keywords = XRSubsystemHelpers.KeywordRecognitionSubsystem;   // null on a Mac
+if (keywords != null)
+{
+    keywords.CreateOrGetEventForKeyword("next step").AddListener(OnNextStep);
+}
+```
+
+- The kit wraps this in `IVoiceCommands.Register(phrase, handler)`. On a Mac the stand-in maps each phrase to a keyboard key, so a feature can be developed and tested without speech.
+- A phrase registered this way is global: it works without looking at anything. A phrase set on a control fires only while the control has focus, unless **Voice Requires Focus** is off.
+- To switch voice on: tick the keyword subsystem in our MRTK profile, activate the rig's `MRTK Speech` object (inactive by default), and declare the Microphone capability. Until all three are done, voice does nothing and reports no error.
+- Phrases are matched in lower case. Keep them short, distinct from one another, and identical to the button label ("see it, say it").
 
 ### PinchGesture
 
@@ -193,15 +213,16 @@ public class PinchGesture : MonoBehaviour
 
 Start from `HandMenuBase.prefab` (`uxcomponents/HandMenu`). It combines `SolverHandler` (tracking a hand joint), `HandBounds` and `HandConstraintPalmUp`, and shows its content on `OnFirstHandDetected`.
 
-The prefab ships with **Require Flat Hand** and **Use Gaze Activation** on. Both are demanding in gloves; expect to turn the first off and to test on the device.
+- The prefab ships with **Require Flat Hand** and **Use Gaze Activation** on. Both are demanding in gloves; expect to turn the first off and to test on the device.
+- Its content canvas starts active, so a freshly placed menu is visible until a hand has been seen and lost. In our variant, set the content canvas inactive by default. Keep the root active, or the palm-up check stops running.
 
 ### FloatingPanel
 
 A world-space canvas that follows the user at a distance, without being locked to the head, and can be pinned.
 
 1. Root object with `SolverHandler` (Tracked Target Type = Head) and `Follow`.
-2. Under it, an MRTK canvas with a backplate (`UIPanelBackplate_R16.prefab`).
-3. A grab bar: `BoxCollider`, `ObjectManipulator` with **Host Transform** set to the root.
+2. Under it, an MRTK canvas with a backplate (`UIPanelBackplate_R16.prefab`). The prefab arrives as a centred 40 × 40 square; set its anchors to stretch.
+3. A grab bar: `BoxCollider`, `ObjectManipulator` with **Host Transform** set to the root. Give the collider about 10 mm of depth; on a canvas a default collider is 1 mm thick and hard to hit.
 4. A follow/pin toggle: `Action Button.prefab` with Toggle Mode = Toggle.
 
 ```csharp
@@ -269,13 +290,26 @@ Only one dialog is visible at a time across the whole app; a second call dismiss
 
 ### SpeechOut
 
-`ISpeechOut.Say(text, priority)`. On the headset it uses MRTK3's text-to-speech subsystem; in the Mac editor a stand-in logs the sentence. Alerts use a higher priority and interrupt routine reading. View models call it; views do not.
+`ISpeechOut.Say(text, priority)`. View models call it; views do not.
+
+```csharp
+using MixedReality.Toolkit;
+using MixedReality.Toolkit.Subsystems;
+
+TextToSpeechSubsystem tts = XRSubsystemHelpers.GetFirstRunningSubsystem<TextToSpeechSubsystem>();
+bool spoke = tts != null && await tts.TrySpeak("UIA. Oxygen vent, open.", audioSource);
+```
+
+- `TrySpeak` needs an `AudioSource` and plays through it. A new call replaces the one in progress.
+- MRTK3 has no queue, no priority and no stop. The kit adds them: alerts interrupt routine reading, and stopping is `audioSource.Stop()`.
+- On a Mac the subsystem is present but does nothing: `TrySpeak` returns false. The stand-in logs the sentence when that happens, so do not use "is the subsystem null" as the test.
+- Each call creates an audio clip that MRTK3 never frees. The kit destroys the previous clip it created.
 
 ## 5. Designing for gloves, low light and a small view
 
 - **Voice first.** Every action has a phrase. Hand input is the second path, never the only one.
-- **Pinch is thumb tip to index tip.** MRTK3 measures that distance against the index finger's length, taken once when the hand is first seen. Whether a thick glove gives usable tracking has to be tested on the device before we rely on it.
-- **Large targets and dwell.** Buttons can use `UseGazeDwell` or `UseFarDwell` so that holding gaze or the ray on them clicks without a pinch.
+- **Pinch is thumb tip to index tip.** Whether the headset's own air-tap or MRTK3's distance measure decides a pinch, both depend on the hand tracker seeing those two fingertips. Whether a thick glove gives usable tracking has to be tested on the device before we rely on it.
+- **Large targets and dwell.** Buttons can use `UseGazeDwell` so that holding gaze on them clicks with no hand at all.
 - **Black is transparent.** The display adds light, so dark backplates nearly vanish. The stock MRTK3 backplate is dark blue; the UI team should check its brightness on the device in low light.
 - **43° × 29° field of view.** Keep few things on screen and keep the ground clear.
 
@@ -291,12 +325,14 @@ Only one dialog is visible at a time across the whole app; a second call dismiss
 | Look around | Right mouse button + mouse |
 | Move | W A S D, Q and E for down and up |
 
-The Game view must have focus. The simulator's pinch is a clean ramp, so it shows nothing about real pinch noise, gloves or the narrow view.
+- The Game view must have focus.
+- To simulate losing hand tracking mid-press: hold the hand key and the left mouse button, then let go of the hand key first.
+- The simulator's pinch is a clean ramp, so it shows nothing about real pinch noise, gloves or the narrow view.
 
 ## 7. Rules for kit parts
 
 1. A kit part wraps MRTK3 and exposes plain events and properties. Features do not import MRTK3 namespaces.
 2. Anything that only runs on Windows or the device (voice, speech) sits behind an interface with a stand-in for the Mac editor.
-3. Each part ships with a play-mode test. MRTK3's own tests simulate hands with `InputTestUtilities` and `TestHand`; ours can do the same.
+3. Each part ships with a play-mode test. MRTK3's own tests simulate hands with `InputTestUtilities` and `TestHand`; ours can do the same once `Packages/manifest.json` lists the MRTK3 core and input packages and `com.unity.inputsystem` under `testables`.
 4. Anything under an MRTK3 `Experimental` folder (scroll lists, in-scene keyboard) is used only through a kit wrapper, because MRTK3 may change it.
 5. Looks are set by theme tokens and prefab variants from the UI design team, never by values typed into a kit script.
