@@ -1,0 +1,404 @@
+using System;
+
+namespace Suits.Core.Mission
+{
+    /// <summary>
+    /// The store of normalized mission state: for each group, the freshest sample from any
+    /// source, with where it came from and how old it is. Nothing above this class sees TSS
+    /// bytes.
+    /// <para>
+    /// Not thread-safe, by design: call every member on the main thread. Events are raised
+    /// on the calling thread.
+    /// </para>
+    /// <para>
+    /// Time: the store has no clock. All times are values of one steady clock (for example
+    /// time since app start) passed in by the caller.
+    /// </para>
+    /// </summary>
+    public sealed class MissionState
+    {
+        private const int GroupCount = 5;
+
+        private readonly Slot[] _slots = new Slot[GroupCount];
+
+        /// <summary>
+        /// Creates an empty store. Every group starts without data, which counts as stale.
+        /// Stale limits start at 4 s for Uia and Dcu and 8 s for Suit, Error and Eva.
+        /// </summary>
+        public MissionState()
+        {
+            _slots[(int)MissionGroup.Uia] = new Slot(TimeSpan.FromSeconds(4));
+            _slots[(int)MissionGroup.Dcu] = new Slot(TimeSpan.FromSeconds(4));
+            _slots[(int)MissionGroup.Suit] = new Slot(TimeSpan.FromSeconds(8));
+            _slots[(int)MissionGroup.Error] = new Slot(TimeSpan.FromSeconds(8));
+            _slots[(int)MissionGroup.Eva] = new Slot(TimeSpan.FromSeconds(8));
+        }
+
+        /// <summary>
+        /// Raised when the stored value of a group changes, including its first sample.
+        /// Not raised for a sample that repeats the stored value, nor when only the source or
+        /// the age changes.
+        /// </summary>
+        public event Action<MissionGroup> Changed;
+
+        /// <summary>
+        /// Raised from <see cref="Tick"/> when a group becomes stale (true) or fresh again
+        /// (false). A group without data counts as stale, so its first sample reports false.
+        /// </summary>
+        public event Action<MissionGroup, bool> StaleChanged;
+
+        /// <summary>The newest UIA switch positions, or null when none have arrived. May be stale.</summary>
+        public UiaState Uia
+        {
+            get { return (UiaState)_slots[(int)MissionGroup.Uia].Value; }
+        }
+
+        /// <summary>The newest DCU switch positions, or null when none have arrived. May be stale.</summary>
+        public DcuState Dcu
+        {
+            get { return (DcuState)_slots[(int)MissionGroup.Dcu].Value; }
+        }
+
+        /// <summary>The newest suit telemetry, or null when none has arrived. May be stale.</summary>
+        public SuitState Suit
+        {
+            get { return (SuitState)_slots[(int)MissionGroup.Suit].Value; }
+        }
+
+        /// <summary>The newest error flags, or null when none have arrived. May be stale.</summary>
+        public ErrorState Error
+        {
+            get { return (ErrorState)_slots[(int)MissionGroup.Error].Value; }
+        }
+
+        /// <summary>The newest EVA status, or null when none has arrived. May be stale.</summary>
+        public EvaState Eva
+        {
+            get { return (EvaState)_slots[(int)MissionGroup.Eva].Value; }
+        }
+
+        /// <summary>
+        /// Offers a UIA sample. It is stored when it was measured no earlier than the stored
+        /// one, where measured time is <paramref name="receivedAt"/> minus <paramref name="age"/>;
+        /// an older sample is ignored. So with two sources, the fresher one wins.
+        /// </summary>
+        /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
+        /// <param name="source">Where the sample came from.</param>
+        /// <param name="receivedAt">When it arrived here.</param>
+        /// <param name="age">How old it already was on arrival: zero from TSS directly, age_ms from the laptop. A negative age counts as zero.</param>
+        public void Apply(UiaState state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            Store(MissionGroup.Uia, state, source, receivedAt, age);
+        }
+
+        /// <summary>
+        /// Offers a DCU sample, under the same rules as the UIA overload.
+        /// </summary>
+        /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
+        /// <param name="source">Where the sample came from.</param>
+        /// <param name="receivedAt">When it arrived here.</param>
+        /// <param name="age">How old it already was on arrival. A negative age counts as zero.</param>
+        public void Apply(DcuState state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            Store(MissionGroup.Dcu, state, source, receivedAt, age);
+        }
+
+        /// <summary>
+        /// Offers a suit telemetry sample, under the same rules as the UIA overload.
+        /// </summary>
+        /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
+        /// <param name="source">Where the sample came from.</param>
+        /// <param name="receivedAt">When it arrived here.</param>
+        /// <param name="age">How old it already was on arrival. A negative age counts as zero.</param>
+        public void Apply(SuitState state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            Store(MissionGroup.Suit, state, source, receivedAt, age);
+        }
+
+        /// <summary>
+        /// Offers an error flags sample, under the same rules as the UIA overload.
+        /// </summary>
+        /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
+        /// <param name="source">Where the sample came from.</param>
+        /// <param name="receivedAt">When it arrived here.</param>
+        /// <param name="age">How old it already was on arrival. A negative age counts as zero.</param>
+        public void Apply(ErrorState state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            Store(MissionGroup.Error, state, source, receivedAt, age);
+        }
+
+        /// <summary>
+        /// Offers an EVA status sample, under the same rules as the UIA overload.
+        /// </summary>
+        /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
+        /// <param name="source">Where the sample came from.</param>
+        /// <param name="receivedAt">When it arrived here.</param>
+        /// <param name="age">How old it already was on arrival. A negative age counts as zero.</param>
+        public void Apply(EvaState state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            Store(MissionGroup.Eva, state, source, receivedAt, age);
+        }
+
+        /// <summary>
+        /// Tells whether a group has ever received a sample.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <returns>True when the group holds a value, fresh or stale.</returns>
+        public bool HasData(MissionGroup group)
+        {
+            return SlotOf(group).Value != null;
+        }
+
+        /// <summary>
+        /// Tells where a group's stored sample came from.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <returns>The source of the stored sample, or null when the group has no data.</returns>
+        public MissionSource? SourceOf(MissionGroup group)
+        {
+            Slot slot = SlotOf(group);
+            return slot.Value == null ? (MissionSource?)null : slot.Source;
+        }
+
+        /// <summary>
+        /// Tells how old a group's stored sample is: time since it was measured, which
+        /// includes the age it arrived with.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <param name="now">The current time.</param>
+        /// <returns>The age, or null when the group has no data.</returns>
+        public TimeSpan? Age(MissionGroup group, TimeSpan now)
+        {
+            Slot slot = SlotOf(group);
+            return slot.Value == null ? (TimeSpan?)null : now - slot.MeasuredAt;
+        }
+
+        /// <summary>
+        /// Tells whether a group must not be relied on: it has no data, or its sample is
+        /// older than the group's stale limit.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <param name="now">The current time.</param>
+        /// <returns>True when the group has no data or its age is greater than <see cref="GetStaleAfter"/>.</returns>
+        public bool IsStale(MissionGroup group, TimeSpan now)
+        {
+            Slot slot = SlotOf(group);
+            return slot.Value == null || now - slot.MeasuredAt > slot.StaleAfter;
+        }
+
+        /// <summary>
+        /// Reads a group's stale limit.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <returns>The age beyond which the group is stale.</returns>
+        public TimeSpan GetStaleAfter(MissionGroup group)
+        {
+            return SlotOf(group).StaleAfter;
+        }
+
+        /// <summary>
+        /// Sets a group's stale limit.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <param name="staleAfter">The age beyond which the group is stale. Not negative.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="staleAfter"/> is negative.</exception>
+        public void SetStaleAfter(MissionGroup group, TimeSpan staleAfter)
+        {
+            if (staleAfter < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(staleAfter));
+            }
+            SlotOf(group).StaleAfter = staleAfter;
+        }
+
+        /// <summary>
+        /// Checks every group against its stale limit and raises <see cref="StaleChanged"/>
+        /// for each one that crossed it since the last call. Call it every frame.
+        /// </summary>
+        /// <param name="now">The current time.</param>
+        public void Tick(TimeSpan now)
+        {
+            for (int i = 0; i < GroupCount; i++)
+            {
+                MissionGroup group = (MissionGroup)i;
+                bool stale = IsStale(group, now);
+                if (stale == _slots[i].ReportedStale)
+                {
+                    continue;
+                }
+                _slots[i].ReportedStale = stale;
+                Action<MissionGroup, bool> handler = StaleChanged;
+                if (handler != null)
+                {
+                    handler(group, stale);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads one field by its path in the normalized mission state, as procedure
+        /// definitions name them. Paths: "uia.emu_power", "uia.water_supply", "uia.water_waste",
+        /// "uia.o2_supply", "uia.o2_vent", "uia.depress_pump"; "dcu.batt", "dcu.oxy", "dcu.comm",
+        /// "dcu.fan", "dcu.pump", "dcu.co2" (all text); "suit.NAME" for any telemetry name
+        /// (number); "error.fan_error", "error.oxy_error", "error.power_error",
+        /// "error.scrubber_error" (flag); "eva.started" (flag); "eva.elapsed_s" (number).
+        /// </summary>
+        /// <param name="path">The field path. Case-sensitive.</param>
+        /// <param name="now">The current time, used to judge staleness.</param>
+        /// <param name="value">
+        /// The field. Its IsKnown is false when the group has no data or is stale, when a
+        /// switch is Unknown, or when the latest suit sample lacks the name.
+        /// </param>
+        /// <returns>
+        /// False when the path names no field. Any "suit.NAME" is accepted, because the set of
+        /// suit fields depends on the source; a misspelt name is therefore never known.
+        /// </returns>
+        public bool TryGetField(string path, TimeSpan now, out FieldValue value)
+        {
+            value = default(FieldValue);
+            if (path == null)
+            {
+                return false;
+            }
+            int dot = path.IndexOf('.');
+            if (dot <= 0 || dot == path.Length - 1)
+            {
+                return false;
+            }
+            string name = path.Substring(dot + 1);
+            switch (path.Substring(0, dot))
+            {
+                case "uia": return TryGetUiaField(name, !IsStale(MissionGroup.Uia, now), out value);
+                case "dcu": return TryGetDcuField(name, !IsStale(MissionGroup.Dcu, now), out value);
+                case "suit": return TryGetSuitField(name, !IsStale(MissionGroup.Suit, now), out value);
+                case "error": return TryGetErrorField(name, !IsStale(MissionGroup.Error, now), out value);
+                case "eva": return TryGetEvaField(name, !IsStale(MissionGroup.Eva, now), out value);
+                default: return false;
+            }
+        }
+
+        private bool TryGetUiaField(string name, bool fresh, out FieldValue value)
+        {
+            UiaState uia = Uia ?? UiaState.Unknown;
+            switch (name)
+            {
+                case "emu_power": value = Switch(SwitchText.Of(uia.EmuPower), fresh); return true;
+                case "water_supply": value = Switch(SwitchText.Of(uia.WaterSupply), fresh); return true;
+                case "water_waste": value = Switch(SwitchText.Of(uia.WaterWaste), fresh); return true;
+                case "o2_supply": value = Switch(SwitchText.Of(uia.O2Supply), fresh); return true;
+                case "o2_vent": value = Switch(SwitchText.Of(uia.O2Vent), fresh); return true;
+                case "depress_pump": value = Switch(SwitchText.Of(uia.DepressPump), fresh); return true;
+                default: value = default(FieldValue); return false;
+            }
+        }
+
+        private bool TryGetDcuField(string name, bool fresh, out FieldValue value)
+        {
+            DcuState dcu = Dcu ?? DcuState.Unknown;
+            switch (name)
+            {
+                case "batt": value = Switch(SwitchText.Of(dcu.Batt), fresh); return true;
+                case "oxy": value = Switch(SwitchText.Of(dcu.Oxy), fresh); return true;
+                case "comm": value = Switch(SwitchText.Of(dcu.Comm), fresh); return true;
+                case "fan": value = Switch(SwitchText.Of(dcu.Fan), fresh); return true;
+                case "pump": value = Switch(SwitchText.Of(dcu.Pump), fresh); return true;
+                case "co2": value = Switch(SwitchText.Of(dcu.Co2), fresh); return true;
+                default: value = default(FieldValue); return false;
+            }
+        }
+
+        private bool TryGetSuitField(string name, bool fresh, out FieldValue value)
+        {
+            SuitState suit = Suit;
+            double number;
+            if (suit != null && suit.Values.TryGetValue(name, out number))
+            {
+                value = FieldValue.OfNumber(number, fresh);
+            }
+            else
+            {
+                value = FieldValue.OfNumber(double.NaN, false);
+            }
+            return true;
+        }
+
+        private bool TryGetErrorField(string name, bool fresh, out FieldValue value)
+        {
+            ErrorState error = Error;
+            switch (name)
+            {
+                case "fan_error": value = FieldValue.OfBool(error != null && error.FanError, fresh); return true;
+                case "oxy_error": value = FieldValue.OfBool(error != null && error.OxyError, fresh); return true;
+                case "power_error": value = FieldValue.OfBool(error != null && error.PowerError, fresh); return true;
+                case "scrubber_error": value = FieldValue.OfBool(error != null && error.ScrubberError, fresh); return true;
+                default: value = default(FieldValue); return false;
+            }
+        }
+
+        private bool TryGetEvaField(string name, bool fresh, out FieldValue value)
+        {
+            EvaState eva = Eva;
+            switch (name)
+            {
+                case "started": value = FieldValue.OfBool(eva != null && eva.Started, fresh); return true;
+                case "elapsed_s": value = FieldValue.OfNumber(eva != null ? eva.ElapsedSeconds : double.NaN, fresh); return true;
+                default: value = default(FieldValue); return false;
+            }
+        }
+
+        private static FieldValue Switch(string text, bool fresh)
+        {
+            return FieldValue.OfText(text, fresh && text != FieldValue.UnknownText);
+        }
+
+        private void Store(MissionGroup group, object state, MissionSource source, TimeSpan receivedAt, TimeSpan age)
+        {
+            if (state == null)
+            {
+                return;
+            }
+            Slot slot = SlotOf(group);
+            TimeSpan measuredAt = receivedAt - (age < TimeSpan.Zero ? TimeSpan.Zero : age);
+            if (slot.Value != null && measuredAt < slot.MeasuredAt)
+            {
+                return;
+            }
+            bool valueChanged = !state.Equals(slot.Value);
+            slot.Value = state;
+            slot.Source = source;
+            slot.MeasuredAt = measuredAt;
+            if (valueChanged)
+            {
+                Action<MissionGroup> handler = Changed;
+                if (handler != null)
+                {
+                    handler(group);
+                }
+            }
+        }
+
+        private Slot SlotOf(MissionGroup group)
+        {
+            int index = (int)group;
+            if (index < 0 || index >= GroupCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(group));
+            }
+            return _slots[index];
+        }
+
+        private sealed class Slot
+        {
+            public object Value;
+            public MissionSource Source;
+            public TimeSpan MeasuredAt;
+            public TimeSpan StaleAfter;
+            public bool ReportedStale = true;
+
+            public Slot(TimeSpan staleAfter)
+            {
+                StaleAfter = staleAfter;
+            }
+        }
+    }
+}

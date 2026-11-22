@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    Both projects live in this one folder, so each gets its own output folders.
+    The folder names end in "~" because Unity skips such folders when it imports
+    the package; otherwise it would import the built DLLs as plugins and they
+    would clash with the Suits.Core assembly Unity compiles itself.
+  -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj~/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)bin~/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

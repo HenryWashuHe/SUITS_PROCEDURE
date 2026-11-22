@@ -1,0 +1,10 @@
+{
+  "name": "com.lunarlions.suits.client",
+  "version": "0.1.0",
+  "displayName": "SUITS Client Core",
+  "description": "Engine-free core of the Lunar Lions HoloLens client: the TSS stream protocol (packet codec, telemetry parsers, UDP link) and the normalized mission state store. Plain C# with no UnityEngine references, so it is unit-tested outside Unity.",
+  "unity": "2022.3",
+  "author": {
+    "name": "Lunar Lions, Columbia Space Initiative"
+  }
+}
