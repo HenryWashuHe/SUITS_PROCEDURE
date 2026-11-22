@@ -11,6 +11,8 @@ namespace Suits.Core.Tss
     /// from. A background thread receives datagrams for as long as the object lives.
     /// The socket is not bound to one network interface, so it keeps working when the
     /// device's own address changes; TSS then sees a new, unassigned device.
+    /// After the app was suspended, call <see cref="Reopen"/> to throw away the datagrams
+    /// that piled up in the socket meanwhile.
     /// </summary>
     public sealed class UdpTssTransport : ITssTransport, IDisposable
     {
@@ -20,9 +22,15 @@ namespace Suits.Core.Tss
         private const int PollMicroseconds = 200000;
         private const int ErrorPauseMilliseconds = 100;
 
-        private readonly UdpClient _client;
         private readonly IPEndPoint _tss;
         private readonly Thread _receiveThread;
+
+        // Held by the receive thread while it hands one datagram to the handlers, and by
+        // Reopen while it swaps the socket: a datagram is only handed over if its socket is
+        // still the current one, so nothing from a replaced socket arrives after Reopen.
+        private readonly object _deliveryLock = new object();
+        private readonly object _sendLock = new object();
+        private volatile UdpClient _client;
         private volatile bool _disposed;
         private long _sendErrors;
         private long _receiveErrors;
@@ -91,7 +99,12 @@ namespace Suits.Core.Tss
             }
             try
             {
-                _client.Send(datagram, datagram.Length, _tss);
+                // Reopen swaps the socket under the same lock, so a send never runs on a
+                // socket that Reopen is closing.
+                lock (_sendLock)
+                {
+                    _client.Send(datagram, datagram.Length, _tss);
+                }
             }
             catch (SocketException)
             {
@@ -100,6 +113,39 @@ namespace Suits.Core.Tss
             catch (ObjectDisposedException)
             {
                 // Dispose ran on another thread between the check above and the send.
+            }
+        }
+
+        /// <summary>
+        /// Closes the socket and opens a new one to the same TSS address and port. Every
+        /// datagram the old socket had received and not yet delivered is thrown away, and
+        /// none of them is delivered after this method returns. Call it when the app resumes
+        /// after a suspension: datagrams that waited in the socket meanwhile are old.
+        /// <para>
+        /// Call it on the main thread while the receive thread is running: that thread carries
+        /// on with the new socket and counts no error. If a <see cref="Received"/> handler is
+        /// running, the call waits for it to finish. It may also be called from inside such a
+        /// handler. Do not call it while <see cref="Dispose"/> runs on another thread.
+        /// TSS replies to the port of the last request, so nothing arrives on the new socket
+        /// until the next <see cref="Send"/>. After <see cref="Dispose"/> the call does nothing.
+        /// </para>
+        /// </summary>
+        /// <exception cref="SocketException">The new socket could not be opened. The old one stays in use.</exception>
+        public void Reopen()
+        {
+            lock (_deliveryLock)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+                UdpClient replacement = new UdpClient(0, _tss.AddressFamily);
+                lock (_sendLock)
+                {
+                    UdpClient old = _client;
+                    _client = replacement;
+                    old.Close();
+                }
             }
         }
 
@@ -126,27 +172,35 @@ namespace Suits.Core.Tss
             IPEndPoint sender = new IPEndPoint(IPAddress.Any, 0);
             while (!_disposed)
             {
+                // Each pass uses the socket that is current at its start. Reopen may replace
+                // and close it at any moment.
+                UdpClient client = _client;
                 try
                 {
                     // Poll with a timeout instead of blocking in Receive, so that the loop
-                    // sees _disposed without relying on Close interrupting a blocked call.
-                    if (!_client.Client.Poll(PollMicroseconds, SelectMode.SelectRead))
+                    // sees _disposed, or a new socket, without relying on Close interrupting
+                    // a blocked call.
+                    if (!client.Client.Poll(PollMicroseconds, SelectMode.SelectRead))
                     {
                         continue;
                     }
-                    byte[] datagram = _client.Receive(ref sender);
-                    Action<byte[], int> handler = Received;
-                    if (handler != null && sender.Equals(_tss))
+                    byte[] datagram = client.Receive(ref sender);
+                    lock (_deliveryLock)
                     {
-                        handler(datagram, datagram.Length);
+                        Action<byte[], int> handler = Received;
+                        if (client == _client && handler != null && sender.Equals(_tss))
+                        {
+                            handler(datagram, datagram.Length);
+                        }
                     }
-                }
-                catch (ObjectDisposedException)
-                {
-                    return;
                 }
                 catch (Exception)
                 {
+                    if (_disposed || client != _client)
+                    {
+                        // Dispose or Reopen closed the socket under this pass. Not an error.
+                        continue;
+                    }
                     // A socket error (for example "port unreachable" while TSS is down) or a
                     // faulty handler must not end the loop: TSS may come back.
                     Interlocked.Increment(ref _receiveErrors);

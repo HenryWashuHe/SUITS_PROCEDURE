@@ -12,14 +12,15 @@ namespace Suits.Core.Tests
     /// Talks to a real TSS over UDP. Explicit: these never run in a normal test run.
     /// Set TSS_HOST to the address TSS prints at start and assign this machine's device to a
     /// group with a team on the TSS web page. Then:
-    /// <c>dotnet test --filter Category=Integration</c> runs the test that needs nobody at
-    /// TSS; <c>dotnet test --filter Category=IntegrationManual</c> runs the one during which
-    /// somebody must flip a switch. The tests only send Subscribe; they never write to TSS.
+    /// <c>dotnet test --filter Category=Integration</c> runs the two tests that need nobody
+    /// at TSS; <c>dotnet test --filter Category=IntegrationManual</c> runs the one during
+    /// which somebody must flip a switch. The tests only send Subscribe; they never write to TSS.
     /// </summary>
     [TestFixture]
     public class TssIntegrationTests
     {
         private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan ResumeTimeout = TimeSpan.FromSeconds(6);
 
         private string _host;
 
@@ -61,6 +62,52 @@ namespace Suits.Core.Tests
                 UiaRaw uia;
                 Assert.That(UiaRaw.TryParse(telemetry.Data, out uia), Is.True, "UIA telemetry was not 6 bytes.");
                 TestContext.WriteLine("UIA data: " + Hex.ToText(telemetry.Data));
+            }
+        }
+
+        /// <summary>
+        /// The resume path: with UIA telemetry flowing through the whole stack, does what the
+        /// app does after a suspension (Reopen, Reset, Clear) and waits for fresh UIA telemetry
+        /// on the new socket.
+        /// </summary>
+        [Test]
+        [Category("Integration")]
+        [Explicit("Needs a running TSS; set TSS_HOST.")]
+        public void AfterReopenResetAndClear_UiaTelemetryArrivesAgainWithinSixSeconds()
+        {
+            MissionState mission = new MissionState();
+            Stopwatch clock = Stopwatch.StartNew();
+            using (UdpTssTransport transport = new UdpTssTransport(_host, UdpTssTransport.DefaultPort))
+            using (TssLink link = new TssLink(transport, () => (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+            using (new TssMissionFeed(link, new SwitchMapper(), mission))
+            {
+                int uiaPackets = 0;
+                link.UiaReceived += uia => uiaPackets++;
+                link.StateChanged += state => TestContext.WriteLine(clock.Elapsed.TotalSeconds.ToString("F1") + " s  link " + state);
+
+                Assert.That(WaitForFreshUia(link, mission, clock, ReplyTimeout + ReplyTimeout), Is.True,
+                    "No UIA telemetry from " + _host + " within 10 s. Link state: " + link.State + ".");
+                TestContext.WriteLine(clock.Elapsed.TotalSeconds.ToString("F1") + " s  UIA telemetry, then Reopen, Reset and Clear");
+
+                transport.Reopen();
+                link.Reset();
+                mission.Clear();
+                TimeSpan resumedAt = clock.Elapsed;
+                int uiaPacketsBefore = uiaPackets;
+                Assert.That(link.State, Is.EqualTo(LinkState.Unregistered));
+                Assert.That(link.IsAnswering, Is.False);
+                Assert.That(mission.HasData(MissionGroup.Uia), Is.False);
+
+                Assert.That(WaitForFreshUia(link, mission, clock, ResumeTimeout), Is.True,
+                    "No UIA telemetry within 6 s of Reopen, Reset and Clear. Link state: " + link.State + ".");
+                TestContext.WriteLine(clock.Elapsed.TotalSeconds.ToString("F1") + " s  UIA telemetry again, "
+                    + (clock.Elapsed - resumedAt).TotalSeconds.ToString("F1") + " s after the reset");
+                Assert.That(uiaPackets, Is.GreaterThan(uiaPacketsBefore));
+                Assert.That(mission.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.TssDirect));
+                Assert.That(link.State, Is.EqualTo(LinkState.Streaming));
+                Assert.That(link.IsAnswering, Is.True);
+                Assert.That(transport.ReceiveErrors, Is.EqualTo(0));
+                Assert.That(transport.SendErrors, Is.EqualTo(0));
             }
         }
 
@@ -112,6 +159,24 @@ namespace Suits.Core.Tests
                 Assert.That(link.State, Is.EqualTo(LinkState.Streaming));
                 Assert.That(link.IsAnswering, Is.True);
             }
+        }
+
+        // Ticks the link and the mission state, as an app does every frame, until the mission
+        // state holds a UIA sample that is not stale.
+        private static bool WaitForFreshUia(TssLink link, MissionState mission, Stopwatch clock, TimeSpan timeout)
+        {
+            TimeSpan deadline = clock.Elapsed + timeout;
+            while (clock.Elapsed < deadline)
+            {
+                link.Tick(clock.Elapsed);
+                mission.Tick(clock.Elapsed);
+                if (!mission.IsStale(MissionGroup.Uia, clock.Elapsed))
+                {
+                    return true;
+                }
+                Thread.Sleep(20);
+            }
+            return false;
         }
 
         /// <summary>

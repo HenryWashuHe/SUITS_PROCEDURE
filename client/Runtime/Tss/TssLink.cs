@@ -11,7 +11,7 @@ namespace Suits.Core.Tss
     /// Threading: <see cref="OnDatagram"/> is the only member that may be called from another
     /// thread; it only queues the datagram. Everything else, including <see cref="Tick"/>,
     /// belongs to one thread (the main thread). All events are raised from inside
-    /// <see cref="Tick"/>, on that thread.
+    /// <see cref="Tick"/> or <see cref="Reset"/>, on that thread.
     /// </para>
     /// <para>
     /// Time: the link has no clock. Every time comes from the argument of <see cref="Tick"/>.
@@ -20,7 +20,8 @@ namespace Suits.Core.Tss
     /// processed by the first Tick after it arrived, so the link only knows that it arrived
     /// between the previous Tick and that one. It counts the datagram as received at the
     /// previous Tick, the oldest it can be: after a long gap between Ticks (scene load, app
-    /// suspended) the backlog is old data, not fresh data. Call Tick every frame.
+    /// suspended) the backlog is old data, not fresh data. Call Tick every frame, and call
+    /// <see cref="Reset"/> when the app resumes after a suspension.
     /// </para>
     /// </summary>
     public sealed class TssLink : IDisposable
@@ -301,9 +302,38 @@ namespace Suits.Core.Tss
         }
 
         /// <summary>
-        /// Stops the link: it no longer listens to the transport, and <see cref="Tick"/> and
-        /// <see cref="SetPoiDevice"/> do nothing from now on, so nothing more is sent.
-        /// The transport itself is left open.
+        /// Starts the link over, for when the app resumes after a suspension. Every queued
+        /// datagram is dropped without being counted, and the link forgets what TSS last
+        /// said: <see cref="State"/> returns to <see cref="LinkState.Unregistered"/> and
+        /// <see cref="IsAnswering"/> to false, with <see cref="StateChanged"/> and
+        /// <see cref="AnsweringChanged"/> raised if they change. Nothing is sent here; the
+        /// next <see cref="Tick"/> subscribes again to DCU, UIA and the payload device, if
+        /// one is set. <see cref="PoiDevice"/>, the counters and the settings are kept.
+        /// Call <see cref="UdpTssTransport.Reopen"/> first, so that no old datagram can
+        /// arrive after this call. After <see cref="Dispose"/> the call does nothing.
+        /// </summary>
+        public void Reset()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            lock (_queueLock)
+            {
+                _queue.Clear();
+            }
+            _lastSubscribeAt = null;
+            _lastPacketAt = null;
+            _lastSwitchTelemetryAt = null;
+            _lastAck = null;
+            _telemetrySeen = false;
+            UpdateState();
+        }
+
+        /// <summary>
+        /// Stops the link: it no longer listens to the transport, and <see cref="Tick"/>,
+        /// <see cref="SetPoiDevice"/> and <see cref="Reset"/> do nothing from now on, so
+        /// nothing more is sent. The transport itself is left open.
         /// </summary>
         public void Dispose()
         {

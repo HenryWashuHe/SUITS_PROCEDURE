@@ -695,6 +695,155 @@ namespace Suits.Core.Tests
             Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
         }
 
+        // ---- Reset, for after a suspension ----
+
+        [Test]
+        public void Reset_DropsEveryQueuedDatagram()
+        {
+            _link.Tick(Seconds(0));
+            _transport.DeliverHex(AckOk);
+            _transport.DeliverHex(UiaAllOff);
+            _transport.DeliverHex("01000000");
+
+            _link.Reset();
+            _link.Tick(Seconds(1));
+
+            Assert.That(_events, Is.Empty);
+            Assert.That(_states, Is.Empty);
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unregistered));
+            Assert.That(_link.PacketsReceived, Is.EqualTo(0));
+            Assert.That(_link.PacketsRejected, Is.EqualTo(0), "dropped datagrams are not counted");
+        }
+
+        [Test]
+        public void Reset_SendsNothingItself_AndTheNextTickSubscribesAgain_WithThePayloadDevice()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _link.Tick(Seconds(1));
+            _transport.SentHex.Clear();
+
+            _link.Reset();
+            Assert.That(_transport.SentHex, Is.Empty);
+
+            // 1.1 s is well inside the 3 s interval that started at 0 s.
+            _link.Tick(Seconds(1.1));
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, SubscribeSsu }));
+            Assert.That(_link.PoiDevice, Is.EqualTo(TssDevice.Ssu));
+
+            // The interval now counts from the Tick after the Reset.
+            _transport.SentHex.Clear();
+            _link.Tick(Seconds(4));
+            Assert.That(_transport.SentHex, Is.Empty);
+            _link.Tick(Seconds(4.1));
+            Assert.That(_transport.SentHex.Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Reset_WithoutAPayloadDevice_TheNextTickSubscribesToDcuAndUiaOnly()
+        {
+            _link.Tick(Seconds(0));
+            _transport.SentHex.Clear();
+
+            _link.Reset();
+            _link.Tick(Seconds(0.5));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+        }
+
+        [Test]
+        public void Reset_ReturnsToUnregisteredAndNotAnswering_AndRaisesBothEvents()
+        {
+            _transport.DeliverHex(AckOk);
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(0));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            Assert.That(_link.IsAnswering, Is.True);
+            _states.Clear();
+            _answering.Clear();
+
+            _link.Reset();
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unregistered));
+            Assert.That(_link.IsAnswering, Is.False);
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Unregistered }));
+            Assert.That(_answering, Is.EqualTo(new[] { false }));
+
+            // Time alone brings nothing back: the link has forgotten the Ack and the telemetry.
+            _link.Tick(Seconds(0.5));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unregistered));
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Unregistered }));
+        }
+
+        [Test]
+        public void Reset_ForgetsANotAssignedAck()
+        {
+            _transport.DeliverHex(AckNotAssigned);
+            _link.Tick(Seconds(0));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unassigned));
+
+            _link.Reset();
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unregistered));
+        }
+
+        [Test]
+        public void Reset_RaisesNothingWhenNothingChanges()
+        {
+            _link.Tick(Seconds(0));
+
+            _link.Reset();
+
+            Assert.That(_states, Is.Empty);
+            Assert.That(_answering, Is.Empty);
+        }
+
+        [Test]
+        public void Reset_KeepsTheCounters()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _transport.DeliverHex("01000000");
+            _link.Tick(Seconds(0));
+
+            _link.Reset();
+
+            Assert.That(_link.PacketsReceived, Is.EqualTo(1));
+            Assert.That(_link.PacketsRejected, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Reset_TheLinkStreamsAgainWhenNewTelemetryArrives()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(0));
+            _link.Reset();
+            _states.Clear();
+
+            _link.Tick(Seconds(1));
+            _transport.DeliverHex(AckOk);
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(1.1));
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            Assert.That(_link.IsAnswering, Is.True);
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Subscribed, LinkState.Streaming }));
+            Assert.That(_events, Is.EqualTo(new[] { "uia", "uia" }));
+        }
+
+        [Test]
+        public void Reset_AfterDispose_DoesNothing()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(0));
+            _link.Dispose();
+            _states.Clear();
+
+            _link.Reset();
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            Assert.That(_states, Is.Empty);
+        }
+
         [Test]
         public void StaleAfter_CanBeChanged()
         {

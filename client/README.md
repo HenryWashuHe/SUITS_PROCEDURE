@@ -19,13 +19,14 @@ Design: [ui-client-design.md](../docs/ui-client-design.md). TSS behaviour: [tss-
 Main types:
 
 - `PacketCodec` encodes and checks stream-protocol packets (length field and XOR checksum).
-- `UdpTssTransport` is the one UDP socket to TSS. It raises `Received` on a background thread.
+- `UdpTssTransport` is the one UDP socket to TSS. It raises `Received` on a background thread. `Reopen()` swaps the socket for a new one.
 - `TssLink` keeps DCU and UIA subscribed (re-sent every 3 s), optionally one payload device, and reports link state and telemetry. `OnDatagram` may be called from any thread; everything else, and every event, happens on the thread that calls `Tick`.
   - `State` follows the contract's `tss.link`: `Streaming` needs UIA or DCU telemetry within 4 s and wins over `Unassigned`, which wins over `Subscribed`.
   - `State` keeps what TSS last said, so it does not show that TSS has gone silent. `IsAnswering` does: it turns false when no valid packet has arrived for three re-subscribe intervals (9 s). Show "no reply from TSS" from it.
   - A packet is processed by the first `Tick` after it arrived and counts as old as the gap between the two Ticks (`ReceiveWindow`). After a stall or a suspend the backlog is therefore old data, and goes stale, instead of passing for fresh.
+  - `Reset()` starts the link over; see [After the app is suspended](#after-the-app-is-suspended).
 - `SwitchMapper` is the only place that knows NASA's byte meanings. Two settings hold the open questions: `DcuPolarity` (default: 0 is PRI or A) and `BatteryByteTrusted` (default false: `dcu.batt` is always `UNKNOWN`, because TSS always sends 0 for that byte).
-- `MissionState` keeps, per group (`uia`, `dcu`, `suit`, `error`, `eva`), the freshest sample from any source, with its source and age. `TryGetField("uia.o2_vent", now, out value)` reads a field for the procedure engine; `value.IsKnown` is false when the group has no data, is stale, or the switch is `UNKNOWN`.
+- `MissionState` keeps, per group (`uia`, `dcu`, `suit`, `error`, `eva`), the freshest sample from any source, with its source and age. `TryGetField("uia.o2_vent", now, out value)` reads a field for the procedure engine; `value.IsKnown` is false when the group has no data, is stale, or the switch is `UNKNOWN`. `Clear()` forgets every sample.
 
 Wiring, as an app root would do it:
 
@@ -47,6 +48,23 @@ bool open = mission.TryGetField("uia.o2_vent", now, out vent) && vent.IsKnown &&
 
 Dispose `feed`, `link` and `transport` when the app closes.
 
+## After the app is suspended
+
+When the application resumes (Unity's `OnApplicationPause(false)`, or `OnApplicationFocus(true)` where that is what the platform reports), the Unity layer calls these three, on the main thread and in this order:
+
+```csharp
+transport.Reopen();   // new socket; what the old one had buffered is thrown away
+link.Reset();         // drops queued datagrams, forgets what TSS said, subscribes again on the next Tick
+mission.Clear();      // forgets every stored sample, from any source
+```
+
+Why: HoloLens suspends the app when the user leaves it. Datagrams that arrive just before and during the suspension wait in the operating system's socket buffer. After the resume the receive thread reads them, and a `Tick` that runs a frame later would stamp them as fresh: switch positions from before the suspension would be shown as current. `ReceiveWindow` only covers what the first `Tick` after the gap processes, not what is read from the socket after it.
+
+- `Reopen()` comes first. Once it has returned, nothing from the old socket reaches the link, so `Reset()` then empties the queue for good.
+- Until TSS has answered the new Subscribe, the link is `Unregistered`, every group is without data and every field reads as not known. With TSS running that takes about as long as one TSS pass (1.2 s).
+- Calling the three more than once is harmless (both Unity callbacks may fire): each call costs one more round of Subscribe.
+- `Clear()` also forgets samples from other sources, such as the laptop. They return with that source's next message.
+
 ## Run the tests with dotnet
 
 Needs the .NET SDK 8.0 and, the first time, access to NuGet.
@@ -61,7 +79,7 @@ Build output goes to `client/dotnet/bin~/` and `client/dotnet/obj~/`. The `~` ma
 
 ### Integration tests against a real TSS
 
-Two tests talk to a running TSS. They are marked explicit, so they run only when asked for. The first needs nobody at TSS; during the second somebody must flip a switch:
+Three tests talk to a running TSS. They are marked explicit, so they run only when asked for. The first command runs the two that need nobody at TSS; during the test of the second command somebody must flip a switch:
 
 ```bash
 TSS_HOST=192.168.1.20 dotnet test client/dotnet/Suits.Client.sln --filter Category=Integration
@@ -71,7 +89,9 @@ TSS_HOST=192.168.1.20 dotnet test client/dotnet/Suits.Client.sln --filter Catego
 - `TSS_HOST` is the address TSS prints at start. TSS does not answer on `localhost` unless the machine has no other IPv4 address.
 - TSS knows a device by its IP address and replies to one port per address. Stop any other TSS client on the same machine first (the backend, or the Unity editor in play mode), or the two take each other's telemetry.
 - Your machine must be assigned first: on the TSS web page, put its device in a group and give the group a team. The device appears there after the first packet, so run the tests once, assign, and run them again. Until then the test fails with "not assigned".
-- `Category=Integration` runs `SubscribeUia_IsAckedAndUiaTelemetryArrivesWithinFiveSeconds`: Subscribe UIA, an Ack, then UIA telemetry within 5 s.
+- `Category=Integration` runs two tests:
+  - `SubscribeUia_IsAckedAndUiaTelemetryArrivesWithinFiveSeconds`: Subscribe UIA, an Ack, then UIA telemetry within 5 s.
+  - `AfterReopenResetAndClear_UiaTelemetryArrivesAgainWithinSixSeconds`: the whole stack receives UIA telemetry, then `Reopen()`, `Reset()` and `Clear()` as after a suspension, then UIA telemetry again within 6 s.
 - `Category=IntegrationManual` runs `EmuPowerFlip_ReachesMissionState`, which waits up to 30 s (`TSS_FLIP_TIMEOUT_S` changes that) for the UIA EMU PWR switch to change. Flip it on the TSS web page while the test runs; without a flip the test fails.
 - The tests only send Subscribe. They never write to TSS.
 
@@ -105,5 +125,6 @@ The UDP link needs a UWP capability, set in Player Settings > Publishing Setting
 Nothing here has run inside Unity or on a headset yet. Still to do, in this order:
 
 1. First import into a Unity 2022.3.62f2 project and an EditMode run of the tests in the Test Runner. Until then "compiles in Unity" rests on the `dotnet` builds only (C# 9, .NET Standard 2.1, NUnit 3.5 API).
-2. `UdpTssTransportTests` once on a Windows machine. After a send to a closed port, Windows reports "connection reset" on the next receive, which Linux does not; the receive loop is written to survive it (`Received_StillWorksWhenTssStartsAfterSendsToAClosedPort`), but that path has only run where the error does not occur.
+2. `UdpTssTransportTests` once on a Windows machine. After a send to a closed port, Windows reports "connection reset" on the next receive, which Linux does not; the receive loop is written to survive it (`Received_StillWorksWhenTssStartsAfterSendsToAClosedPort`), but that path has only run where the error does not occur. The same run covers `Reopen()`, which closes the socket while the receive thread waits on it; that too has only run on Linux under .NET 8.
 3. Whether `UdpClient` works in the UWP build on the headset, with the capability above (an open question in the design document).
+4. Which callback Unity raises when the headset resumes the app, and that calling `Reopen()`, `Reset()` and `Clear()` from it gives a clean start there. A real suspension has not been tried; the tests only imitate one.

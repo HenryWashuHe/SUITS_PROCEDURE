@@ -35,15 +35,16 @@ namespace Suits.Core.Mission
         }
 
         /// <summary>
-        /// Raised when the stored value of a group changes, including its first sample.
-        /// Not raised for a sample that repeats the stored value, nor when only the source or
-        /// the age changes.
+        /// Raised when the stored value of a group changes, including its first sample and
+        /// its removal by <see cref="Clear"/>. Not raised for a sample that repeats the
+        /// stored value, nor when only the source or the age changes.
         /// </summary>
         public event Action<MissionGroup> Changed;
 
         /// <summary>
         /// Raised from <see cref="Tick"/> when a group becomes stale (true) or fresh again
         /// (false). A group without data counts as stale, so its first sample reports false.
+        /// <see cref="Clear"/> raises it with true for each group that was last reported fresh.
         /// </summary>
         public event Action<MissionGroup, bool> StaleChanged;
 
@@ -81,6 +82,8 @@ namespace Suits.Core.Mission
         /// Offers a UIA sample. It is stored when it was measured no earlier than the stored
         /// one, where measured time is <paramref name="receivedAt"/> minus <paramref name="age"/>;
         /// an older sample is ignored. So with two sources, the fresher one wins.
+        /// One exception: a stored sample measured after <paramref name="receivedAt"/> claims
+        /// to come from the future, so it cannot be trusted and the new sample replaces it.
         /// </summary>
         /// <param name="state">The sample. Null means the source has nothing for this group and is ignored.</param>
         /// <param name="source">Where the sample came from.</param>
@@ -210,15 +213,56 @@ namespace Suits.Core.Mission
         /// Sets a group's stale limit.
         /// </summary>
         /// <param name="group">The group.</param>
-        /// <param name="staleAfter">The age beyond which the group is stale. Not negative.</param>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="staleAfter"/> is negative.</exception>
+        /// <param name="staleAfter">The age beyond which the group is stale. Greater than zero.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="staleAfter"/> is zero or negative.</exception>
         public void SetStaleAfter(MissionGroup group, TimeSpan staleAfter)
         {
-            if (staleAfter < TimeSpan.Zero)
+            if (staleAfter <= TimeSpan.Zero)
             {
-                throw new ArgumentOutOfRangeException(nameof(staleAfter));
+                throw new ArgumentOutOfRangeException(nameof(staleAfter), "The limit must be greater than zero.");
             }
             SlotOf(group).StaleAfter = staleAfter;
+        }
+
+        /// <summary>
+        /// Forgets every stored sample, so that every group is without data again. Call it
+        /// when the app resumes after a suspension: nothing from before may be shown as
+        /// current. Raises <see cref="Changed"/> for each group that had a value and
+        /// <see cref="StaleChanged"/> (true) for each group that was last reported fresh.
+        /// Stale limits are kept.
+        /// </summary>
+        public void Clear()
+        {
+            // Forget everything before raising any event, so that the store is empty even
+            // when a handler throws.
+            bool[] hadValue = new bool[GroupCount];
+            for (int i = 0; i < GroupCount; i++)
+            {
+                hadValue[i] = _slots[i].Value != null;
+                _slots[i].Value = null;
+            }
+            for (int i = 0; i < GroupCount; i++)
+            {
+                if (!hadValue[i])
+                {
+                    continue;
+                }
+                MissionGroup group = (MissionGroup)i;
+                Action<MissionGroup> changed = Changed;
+                if (changed != null)
+                {
+                    changed(group);
+                }
+                if (!_slots[i].ReportedStale)
+                {
+                    _slots[i].ReportedStale = true;
+                    Action<MissionGroup, bool> staleChanged = StaleChanged;
+                    if (staleChanged != null)
+                    {
+                        staleChanged(group, true);
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -336,7 +380,10 @@ namespace Suits.Core.Mission
             }
             Slot slot = SlotOf(group);
             TimeSpan measuredAt = receivedAt - (age < TimeSpan.Zero ? TimeSpan.Zero : age);
-            if (slot.Value != null && measuredAt < slot.MeasuredAt)
+            // The fresher sample wins, unless the stored one is dated after this arrival:
+            // then it was stamped with another clock and must not shut out later samples.
+            bool storedIsFromTheFuture = slot.MeasuredAt > receivedAt;
+            if (slot.Value != null && measuredAt < slot.MeasuredAt && !storedIsFromTheFuture)
             {
                 return;
             }

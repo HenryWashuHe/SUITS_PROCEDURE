@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -10,6 +12,7 @@ namespace Suits.Core.Tests
     /// <summary>
     /// UdpTssTransport against a stand-in TSS socket on the loopback address. No real TSS is
     /// needed. Waits are on events with a timeout, never fixed sleeps.
+    /// (One check, for a port becoming free, has no event to wait on and looks every 10 ms.)
     /// </summary>
     [TestFixture]
     public class UdpTssTransportTests
@@ -42,6 +45,27 @@ namespace Suits.Core.Tests
             byte[] received = _fakeTss.Receive(ref client);
             Assert.That(received, Is.EqualTo(datagram));
             return client;
+        }
+
+        // Tells whether a socket can be bound to the port, which shows that its previous
+        // owner is closed. A closed port raises no event, and a runtime may close the socket
+        // a moment after Close returns, so this looks every 10 ms until the timeout.
+        private static bool PortBecomesFree(int port)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            while (waited.ElapsedMilliseconds < TimeoutMs)
+            {
+                try
+                {
+                    new UdpClient(port, AddressFamily.InterNetwork).Close();
+                    return true;
+                }
+                catch (SocketException)
+                {
+                    Thread.Sleep(10);
+                }
+            }
+            return false;
         }
 
         [Test]
@@ -209,6 +233,134 @@ namespace Suits.Core.Tests
             _fakeTss.Send(new byte[] { 2 }, 1, client);
 
             Assert.That(Volatile.Read(ref count), Is.EqualTo(0));
+        }
+
+        // ---- Reopen, for after a suspension ----
+
+        /// <summary>
+        /// Two datagrams wait in the socket while the receive thread is busy, as they would
+        /// after a suspension. Reopen is called from inside the handler here, because that is
+        /// the only way to stop the receive thread at a known point: datagrams 2 and 3 have
+        /// then certainly not been read yet.
+        /// </summary>
+        [Test]
+        public void Reopen_ThrowsAwayTheDatagramsWaitingInTheOldSocket()
+        {
+            List<byte> delivered = new List<byte>();
+            ManualResetEventSlim sent = new ManualResetEventSlim(false);
+            ManualResetEventSlim reopened = new ManualResetEventSlim(false);
+            ManualResetEventSlim fresh = new ManualResetEventSlim(false);
+            _transport.Received += (buffer, length) =>
+            {
+                lock (delivered)
+                {
+                    delivered.Add(buffer[0]);
+                }
+                if (buffer[0] == 1)
+                {
+                    sent.Wait(TimeoutMs);
+                    _transport.Reopen();
+                    reopened.Set();
+                }
+                if (buffer[0] == 4)
+                {
+                    fresh.Set();
+                }
+            };
+            IPEndPoint before = SendAndGetClientAddress(new byte[] { 0 });
+            _fakeTss.Send(new byte[] { 1 }, 1, before);
+            _fakeTss.Send(new byte[] { 2 }, 1, before);
+            _fakeTss.Send(new byte[] { 3 }, 1, before);
+            sent.Set();
+            Assert.That(reopened.Wait(TimeoutMs), Is.True, "Reopen did not run");
+
+            IPEndPoint after = SendAndGetClientAddress(new byte[] { 0 });
+            _fakeTss.Send(new byte[] { 4 }, 1, after);
+
+            Assert.That(fresh.Wait(TimeoutMs), Is.True, "nothing arrived on the new socket");
+            Assert.That(after.Port, Is.Not.EqualTo(before.Port), "the new socket has its own port");
+            lock (delivered)
+            {
+                Assert.That(delivered, Is.EqualTo(new byte[] { 1, 4 }), "only what was sent after Reopen may follow datagram 1");
+            }
+            Assert.That(_transport.ReceiveErrors, Is.EqualTo(0));
+        }
+
+        /// <summary>
+        /// Reopen from the test thread while the receive thread is delivering a burst. Which
+        /// datagram the receive thread holds at that moment is chance, so the test repeats it.
+        /// </summary>
+        [Test]
+        public void Reopen_FromAnotherThreadWhileDatagramsPourIn_DeliversNothingOldAfterItReturns()
+        {
+            int old = 0;
+            AutoResetEvent fresh = new AutoResetEvent(false);
+            _transport.Received += (buffer, length) =>
+            {
+                if (buffer[0] == 2)
+                {
+                    fresh.Set();
+                }
+                else
+                {
+                    Interlocked.Increment(ref old);
+                }
+            };
+            IPEndPoint client = SendAndGetClientAddress(new byte[] { 0 });
+
+            for (int round = 0; round < 10; round++)
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    _fakeTss.Send(new byte[] { 1 }, 1, client);
+                }
+
+                // Some of the burst arrives before Reopen returns, which is fine; none may after.
+                _transport.Reopen();
+                int oldWhenReopened = Volatile.Read(ref old);
+
+                client = SendAndGetClientAddress(new byte[] { 0 });
+                _fakeTss.Send(new byte[] { 2 }, 1, client);
+                Assert.That(fresh.WaitOne(TimeoutMs), Is.True, "nothing arrived on the new socket");
+                Assert.That(Volatile.Read(ref old), Is.EqualTo(oldWhenReopened), "an old datagram was delivered after Reopen returned");
+            }
+
+            Assert.That(_transport.ReceiveErrors, Is.EqualTo(0));
+            Assert.That(_transport.SendErrors, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Reopen_WhileTheReceiveThreadWaitsForADatagram_CountsNoError_AndCanBeRepeated()
+        {
+            ManualResetEventSlim arrived = new ManualResetEventSlim(false);
+            _transport.Received += (buffer, length) => arrived.Set();
+            IPEndPoint first = SendAndGetClientAddress(new byte[] { 0 });
+
+            _transport.Reopen();
+            Assert.That(PortBecomesFree(first.Port), Is.True, "the old socket was not closed");
+            IPEndPoint second = SendAndGetClientAddress(new byte[] { 0 });
+            _transport.Reopen();
+            IPEndPoint third = SendAndGetClientAddress(new byte[] { 0 });
+            _fakeTss.Send(new byte[] { 1 }, 1, third);
+
+            Assert.That(arrived.Wait(TimeoutMs), Is.True, "nothing arrived on the newest socket");
+            Assert.That(second.Port, Is.Not.EqualTo(first.Port));
+            Assert.That(third.Port, Is.Not.EqualTo(second.Port));
+            Assert.That(_transport.ReceiveErrors, Is.EqualTo(0));
+            Assert.That(_transport.SendErrors, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Reopen_AfterDispose_DoesNothing()
+        {
+            _transport.Dispose();
+
+            Assert.That(() => _transport.Reopen(), Throws.Nothing);
+
+            // No new socket was opened: a send still goes nowhere.
+            _transport.Send(new byte[] { 1 });
+            Assert.That(_fakeTss.Available, Is.EqualTo(0));
+            Assert.That(_transport.SendErrors, Is.EqualTo(0));
         }
 
         [Test]

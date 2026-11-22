@@ -208,6 +208,36 @@ namespace Suits.Core.Tests
         }
 
         [Test]
+        public void Apply_AStoredSampleDatedAfterTheNextArrival_GivesWay()
+        {
+            // A source stamped its sample with another clock: it claims to be from 1000 s.
+            // The next sample, stamped correctly at 10 s, must not be shut out until then.
+            _state.Apply(UiaOff, MissionSource.Mock, Seconds(1000), TimeSpan.Zero);
+            _changed.Clear();
+
+            _state.Apply(UiaPowerOn, MissionSource.TssDirect, Seconds(10), Seconds(0.1));
+
+            Assert.That(_state.Uia, Is.EqualTo(UiaPowerOn));
+            Assert.That(_state.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.TssDirect));
+            Assert.That(_state.Age(MissionGroup.Uia, Seconds(10)), Is.EqualTo(Seconds(0.1)));
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(10)), Is.False);
+            Assert.That(_changed, Is.EqualTo(new[] { MissionGroup.Uia }));
+        }
+
+        [Test]
+        public void Apply_AStoredSampleDatedExactlyAtTheNextArrival_StillWinsOverAnOlderOne()
+        {
+            // Stored: measured at 10.0. Incoming: arrives at 10.0 but was measured at 9.5.
+            // The stored sample is not from the future, so the fresher one stays.
+            _state.Apply(UiaPowerOn, MissionSource.TssDirect, Seconds(10), TimeSpan.Zero);
+
+            _state.Apply(UiaOff, MissionSource.Backend, Seconds(10), Seconds(0.5));
+
+            Assert.That(_state.Uia, Is.EqualTo(UiaPowerOn));
+            Assert.That(_state.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.TssDirect));
+        }
+
+        [Test]
         public void Apply_FreshnessIsJudgedPerGroup()
         {
             _state.Apply(UiaOff, MissionSource.TssDirect, Seconds(10), TimeSpan.Zero);
@@ -373,11 +403,13 @@ namespace Suits.Core.Tests
             Assert.That(_state.IsStale(MissionGroup.Dcu, Seconds(2)), Is.False);
         }
 
-        [Test]
-        public void SetStaleAfter_RejectsANegativeLimit()
+        [TestCase(0.0)]
+        [TestCase(-1.0)]
+        public void SetStaleAfter_RejectsZeroAndNegative(double seconds)
         {
-            Assert.That(() => _state.SetStaleAfter(MissionGroup.Uia, Seconds(-1)),
+            Assert.That(() => _state.SetStaleAfter(MissionGroup.Uia, Seconds(seconds)),
                 Throws.InstanceOf<ArgumentOutOfRangeException>());
+            Assert.That(_state.GetStaleAfter(MissionGroup.Uia), Is.EqualTo(Seconds(4)));
         }
 
         [Test]
@@ -432,6 +464,116 @@ namespace Suits.Core.Tests
             _state.Tick(Seconds(100));
 
             Assert.That(_staleEvents, Is.Empty);
+        }
+
+        // ---- Clear ----
+
+        [Test]
+        public void Clear_ForgetsEverySample()
+        {
+            _state.Apply(UiaOff, MissionSource.TssDirect, Seconds(1), TimeSpan.Zero);
+            _state.Apply(DcuDefault, MissionSource.TssDirect, Seconds(1), TimeSpan.Zero);
+            _state.Apply(Suit(1432), MissionSource.Backend, Seconds(1), TimeSpan.Zero);
+            _state.Apply(new ErrorState(true, false, false, false), MissionSource.Backend, Seconds(1), TimeSpan.Zero);
+            _state.Apply(new EvaState(true, 12), MissionSource.Backend, Seconds(1), TimeSpan.Zero);
+
+            _state.Clear();
+
+            foreach (MissionGroup group in Enum.GetValues(typeof(MissionGroup)))
+            {
+                Assert.That(_state.HasData(group), Is.False, group.ToString());
+                Assert.That(_state.SourceOf(group), Is.Null, group.ToString());
+                Assert.That(_state.Age(group, Seconds(1)), Is.Null, group.ToString());
+                Assert.That(_state.IsStale(group, Seconds(1)), Is.True, group.ToString());
+            }
+            Assert.That(_state.Uia, Is.Null);
+            Assert.That(_state.Dcu, Is.Null);
+            Assert.That(_state.Suit, Is.Null);
+            Assert.That(_state.Error, Is.Null);
+            Assert.That(_state.Eva, Is.Null);
+            FieldValue power;
+            Assert.That(_state.TryGetField("uia.emu_power", Seconds(1), out power), Is.True);
+            Assert.That(power.IsKnown, Is.False);
+        }
+
+        [Test]
+        public void Clear_RaisesChangedForEachGroupThatHadAValue()
+        {
+            _state.Apply(UiaOff, MissionSource.TssDirect, Seconds(1), TimeSpan.Zero);
+            _state.Apply(Suit(1432), MissionSource.Backend, Seconds(1), TimeSpan.Zero);
+            _changed.Clear();
+
+            _state.Clear();
+
+            Assert.That(_changed, Is.EqualTo(new[] { MissionGroup.Uia, MissionGroup.Suit }));
+        }
+
+        [Test]
+        public void Clear_RaisesStaleChangedOnlyWhereTheStaleFlagChanges()
+        {
+            // At 5 s the UIA sample is fresh and the DCU sample has been reported stale.
+            _state.Apply(DcuDefault, MissionSource.TssDirect, Seconds(0), TimeSpan.Zero);
+            _state.Tick(Seconds(0));
+            _state.Apply(UiaOff, MissionSource.TssDirect, Seconds(5), TimeSpan.Zero);
+            _state.Tick(Seconds(5));
+            Assert.That(_staleEvents, Is.EqualTo(new[] { "Dcu fresh", "Uia fresh", "Dcu stale" }));
+            _staleEvents.Clear();
+
+            _state.Clear();
+            Assert.That(_staleEvents, Is.EqualTo(new[] { "Uia stale" }));
+
+            _state.Tick(Seconds(5));
+            Assert.That(_staleEvents, Is.EqualTo(new[] { "Uia stale" }), "Tick does not report it a second time");
+        }
+
+        [Test]
+        public void Clear_OnAnEmptyStore_RaisesNothing()
+        {
+            _state.Clear();
+
+            Assert.That(_changed, Is.Empty);
+            Assert.That(_staleEvents, Is.Empty);
+        }
+
+        [Test]
+        public void Clear_TheNextSampleIsStoredAndReportedFresh_EvenIfMeasuredBeforeTheForgottenOne()
+        {
+            _state.Apply(UiaPowerOn, MissionSource.TssDirect, Seconds(10), TimeSpan.Zero);
+            _state.Tick(Seconds(10));
+            _state.Clear();
+            _changed.Clear();
+            _staleEvents.Clear();
+
+            _state.Apply(UiaPowerOn, MissionSource.Backend, Seconds(10.5), Seconds(1));
+            _state.Tick(Seconds(10.5));
+
+            Assert.That(_state.Uia, Is.EqualTo(UiaPowerOn));
+            Assert.That(_state.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.Backend));
+            Assert.That(_changed, Is.EqualTo(new[] { MissionGroup.Uia }));
+            Assert.That(_staleEvents, Is.EqualTo(new[] { "Uia fresh" }));
+        }
+
+        [Test]
+        public void Clear_KeepsTheStaleLimits()
+        {
+            _state.SetStaleAfter(MissionGroup.Uia, Seconds(1));
+
+            _state.Clear();
+
+            Assert.That(_state.GetStaleAfter(MissionGroup.Uia), Is.EqualTo(Seconds(1)));
+        }
+
+        [Test]
+        public void Clear_WhenAHandlerThrows_TheStoreIsStillEmpty()
+        {
+            _state.Apply(UiaOff, MissionSource.TssDirect, Seconds(1), TimeSpan.Zero);
+            _state.Apply(DcuDefault, MissionSource.TssDirect, Seconds(1), TimeSpan.Zero);
+            _state.Changed += group => { throw new InvalidOperationException("handler fault"); };
+
+            Assert.That(() => _state.Clear(), Throws.InvalidOperationException);
+
+            Assert.That(_state.HasData(MissionGroup.Uia), Is.False);
+            Assert.That(_state.HasData(MissionGroup.Dcu), Is.False);
         }
 
         [Test]
