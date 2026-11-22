@@ -84,6 +84,7 @@ Any object with a collider and a `StatefulInteractable` (or its subclass `Pressa
 | `StepProgress`, `LiveValue` | "6 of 26" bar; a live number with its target | Plain UGUI on an MRTK canvas | Yes |
 | `WorldLabel` | A label fixed in the world that faces the user | Small script (MRTK3 has no billboard) | Yes |
 | `SpeechOut` | Reading text aloud; chimes | Text-to-speech subsystem; `AudioSource` for chimes | Stand-in: logs the sentence |
+| `ViewBase<T>` | Base class of every view: binds the view to one view model | None: a plain `MonoBehaviour` | Yes |
 
 ## 4. How to build each part
 
@@ -445,6 +446,36 @@ On a Mac:
 - The subsystem is present when ticked in the profile, but does nothing. `TrySpeak` returns false, and its first call logs an error ("The Windows Text-To-Speech subsystem is not supported on the current platform").
 - An unexpected error log fails a Unity play-mode test, and rule 3 in section 7 asks for a play-mode test per part. So the kit never calls `TrySpeak` on macOS: it chooses the stand-in by platform, as in the sample, and the stand-in logs the sentence.
 - The lookup rules under VoiceCommands apply here too: look the subsystem up in `Start` or later, and treat a null on Windows or the headset as an error.
+
+### ViewBase
+
+The base `MonoBehaviour` of every view. A feature's installer calls `Bind` once with the view model ([client-api.md](client-api.md), section 3). The view subscribes to the view model's `Changed` event in `OnEnable` and removes the subscription in `OnDisable`, so a hidden view does no work and redraws when it is shown again.
+
+```csharp
+using UnityEngine;
+
+public abstract class ViewBase<T> : MonoBehaviour where T : class
+{
+    protected T ViewModel { get; private set; }
+
+    public void Bind(T viewModel)
+    {
+        if (isActiveAndEnabled) Detach();
+        ViewModel = viewModel;
+        if (isActiveAndEnabled) Attach();
+    }
+
+    protected virtual void OnEnable() => Attach();
+    protected virtual void OnDisable() => Detach();
+
+    protected abstract void Subscribe(T viewModel);     // viewModel.Changed += Refresh;
+    protected abstract void Unsubscribe(T viewModel);   // viewModel.Changed -= Refresh;
+    protected abstract void Refresh();                  // redraw from ViewModel
+
+    private void Attach() { if (ViewModel != null) { Subscribe(ViewModel); Refresh(); } }
+    private void Detach() { if (ViewModel != null) Unsubscribe(ViewModel); }
+}
+```
 
 ## 5. Designing for gloves, low light and a small view
 

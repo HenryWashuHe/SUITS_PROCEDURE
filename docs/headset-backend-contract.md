@@ -74,7 +74,7 @@ Direction: H→L is headset to laptop, L→H is laptop to headset.
 
 Defaults: `heartbeat_ms` 1000, `timeout_ms` 4000. Any received message counts as proof the peer is alive. A side that has received nothing for `timeout_ms` treats the link as lost, closes the socket, and the headset reconnects with a backoff of 0.5 s, 1 s, 2 s, then every 2 s.
 
-`contract` is the sender's contract major version, the same number as `v`. Versions are compared once per connection: the laptop checks the number in `sys.hello`, the headset checks the one in `sys.welcome`. The side that sees a different number sends one `sys.error` with `bad_version` and closes the socket. Nobody replies to a `sys.error`. After `bad_version` the headset stops reconnecting until the app restarts, tells the EV that the laptop and headset versions differ, and runs standalone (section 6).
+`contract` is the sender's contract major version, the same number as `v`. Versions are compared once per connection: the laptop checks the number in `sys.hello`, the headset checks the one in `sys.welcome`. The side that sees a different number sends one `sys.error` with `bad_version` and closes the socket. Nobody replies to a `sys.error`. After `bad_version` the headset stops reconnecting until the app restarts, tells the EV (the crew member doing the EVA, the spacewalk) that the laptop and headset versions differ, and runs standalone (section 6).
 
 `stale_after_ms` is the staleness limit of each mission-state group. A group is stale when its `age_ms` is above its limit. Both engines use these limits, and a headset that has never connected uses the defaults:
 
@@ -252,12 +252,12 @@ The headset does not receive step text in `procedure.state`. It loads the defini
 | `cmd` | Other fields | Allowed while `status` is | Effect |
 |---|---|---|---|
 | `start` | `procedure_id` | `idle`, `complete`, `aborted` | Start a procedure from its first step. |
-| `confirm` | `step_id` | `running` | The EV confirms the current step. Allowed when the step is `manual`, or is `blocked` and its definition has `manual_override`. |
-| `override` | `step_id` | `running` | The EV ends an auto step whose data never matches. Allowed on an auto step whose definition has `manual_override`, in any status that has not ended the step. The step becomes `overridden`. It is deliberate: the headset offers it only behind hold-to-confirm or a confirm dialog. |
+| `confirm` | `step_id` | `running` | The EV confirms the current step. Allowed on a `manual` step, and on a `blocked` step unless its definition sets `manual_override` to false (the default is true). |
+| `override` | `step_id` | `running` | The EV ends an auto step whose data never matches. Allowed on an auto step in any status that has not ended the step, unless its definition sets `manual_override` to false (the default is true). The step becomes `overridden`. It is deliberate: the headset offers it only behind hold-to-confirm or a confirm dialog. |
 | `pause` | | `running` | Stop automatic advancing. Used when a warning interrupts a task. |
 | `resume` | | `paused` | Restart automatic advancing. |
 | `abort` | | `running`, `paused` | End the procedure. |
-| `goto` | `step_id` | `running` | Jump forward to a later step. The current step and every step before the target become `skipped`. For testing and for recovery by an operator; the EV interface does not offer it. |
+| `goto` | `step_id` | `running` | Jump forward to a later step. The current step and the unfinished steps before the target become `skipped`. Steps already listed in `done` keep their status. For testing and for recovery by an operator; the EV interface does not offer it. |
 
 The engine checks a command in this order and answers with the first failure:
 
@@ -274,9 +274,9 @@ A step with `manual_override` false can be left in three ways only: its conditio
 
 The headset waits 2 s for the ack and does not retry. A command with no ack by then, or still pending when the link drops, is discarded, and the EV repeats the action. The next `procedure.state` shows whether a late command took effect.
 
-While `paused`, the engine ends no step: `confirm`, `override` and `goto` are answered `not_allowed`, `step_status`, `live` and `deviation` keep updating, and a hold (section 5) starts again after `resume`.
+While `paused`, the engine ends no step. `confirm`, `override` and `goto` are answered `not_allowed`. `live` and `deviation` keep updating. `step_status` is evaluated and reported as in section 5, with one exception: a step whose conditions hold keeps its last status that does not end a step (`active`, `waiting` or `blocked`) until `resume`, and no hold runs. At `resume` the engine evaluates the current step at once, and a hold (section 5) starts from that moment.
 
-"Repeat" and "show all steps" are handled on the headset and send nothing.
+"Repeat", "show steps", "hide steps" and "mute" are handled on the headset and send nothing.
 
 ### 4.5 `procedure.get` (H→L) and `procedure.definition` (L→H)
 

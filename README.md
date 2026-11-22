@@ -7,7 +7,7 @@ Design documents, procedure data and client core code for the HoloLens client, f
 | Document | What it is |
 |---|---|
 | [docs/ui-client-design.md](docs/ui-client-design.md) | Technical design document for the HoloLens client, in the team template. This is the text for the UI/Client tab of the shared Design Docs file. |
-| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four failure cases and step-through data flows. Private until its owner shares it; the image in the design document shows the same structure. |
+| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four cases (nominal and three failures) and step-through data flows. Private until its owner shares it; the image in the design document shows the same structure. |
 | [docs/client-api.md](docs/client-api.md) | The shared C# interfaces of the client and how another subteam's feature plugs in. |
 | [docs/ui-kit.md](docs/ui-kit.md) | Reusable headset parts (pinch, finger press, voice, panels, dialogs) and how to build each with MRTK3. |
 | [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |

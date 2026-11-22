@@ -31,7 +31,7 @@ Companion pages: [interactive architecture](https://claude.ai/artifact/HUXZp6LVz
 
 1. Show the current step, progress, and live values on wait steps (steps that watch a value). Advance when the engine verifies a step from TSS. The crew member confirms a step TSS cannot verify and overrides one whose data never matches.
 2. Survive laptop loss: within 5 s the headset runs the procedure itself, from its own TSS link if it has one, by confirmation if not.
-3. Provide the reusable kit parts. Only the tappable button takes pinch, finger press, far ray and voice from one component.
+3. Provide the reusable kit parts ([ui-kit.md](ui-kit.md)). The tappable button takes pinch, finger press, far ray and voice through one component; the other parts state their own inputs.
 4. Raise cautions and warnings from NASA's ranges wherever suit telemetry reaches the headset, never from stale data and never before the EVA (the spacewalk) is started.
 5. On DCU steps, mirror the DCU (the suit's chest switch unit): each switch position and the target switch, laid out from a file because NASA's photos and TSS disagree.
 
@@ -59,7 +59,7 @@ Companion pages: [interactive architecture](https://claude.ai/artifact/HUXZp6LVz
 
 ## 3. Proposed Architecture & Data Flow
 
-**Architecture diagram:** [interactive version](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB), with four cases: Nominal, Laptop lost, No headset TSS, Cut off.
+**Architecture diagram:** [interactive version](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB), with four cases: Nominal, Laptop lost, No headset TSS, Cut off. The image below shows the main parts only.
 
 ![Client architecture](img/client-architecture.png)
 
@@ -78,7 +78,7 @@ Companion pages: [interactive architecture](https://claude.ai/artifact/HUXZp6LVz
 | Model | `MissionState`, `ProcedureSession`, headset engine, `AlertService` | Mission truth, procedure state, alerts |
 | Services | `BackendLink`, `TssLink`, `ISuitTelemetrySource`, `SpeechOut`, `VoiceCommands` | Sockets, speech, voice |
 
-Model, view models and links compile with engine references off and are unit-tested on a Mac. Time reaches them only through `Tick(now)`, called by `AppRoot` once per frame.
+Model, view models and links compile in an assembly that has no reference to Unity's engine and are unit-tested on a Mac. Time reaches them only through `Tick(now)`, called by `AppRoot` once per frame.
 
 **Key assumptions:**
 
@@ -190,7 +190,7 @@ The headset does not change the payload-device subscription while the laptop is 
 - "Confirm" is spoken as the step advances.
 - Zero suit values before the EVA starts raise no alert and pass no wait step.
 
-**Integration test:** With a real TSS, flip the egress switches in order on its web page. The UIA switch steps and the DCU steps TSS can report complete without confirmation. The four wait steps and the battery steps cannot be verified against the current TSS (it carries no suit telemetry and its simulation ignores switches), so they are exercised with the mock feed.
+**Integration test:** With a real TSS, flip the egress switches in order on its web page. The UIA switch steps and the DCU steps TSS can report complete without confirmation. The four wait steps and the battery steps cannot be verified against the current TSS (its stream protocol carries no suit telemetry, its simulation ignores switches, and the DCU battery byte is always 0), so they are exercised with the mock feed.
 
 **Metrics / validation:** Frame rate on device; flip-to-step, message-to-redraw and takeover times; egress time and wrong steps in the January test.
 
@@ -216,7 +216,7 @@ The headset does not change the payload-device subscription while the laptop is 
 
 1. NASA changes TSS or names no suit telemetry route. → Alerts and wait steps cannot run on real data. → One TSS adapter; suit data behind `ISuitTelemetrySource`; `override` ends a stuck step; the mock covers development.
 2. The path to the device is unproven: one unreliable headset, builds only through a Windows VM, `UdpClient` and `ClientWebSocket` unconfirmed on device, gloves and low light may defeat hand tracking. → No headset build for Jan 25, or no usable pinch. → Socket and glove test on device by Dec 13; logic testable on a Mac; voice first.
-3. The two engines disagree. → A different step after a takeover. → Shared conformance cases in CI; if costly, one engine on the headset.
+3. The two engines disagree. → A different step after a takeover. → Shared conformance cases in CI.
 
 **Open questions:**
 
@@ -224,7 +224,7 @@ The headset does not change the payload-device subscription while the laptop is 
 |---|---|---|
 | NASA questions 1, 3, 5, 6, 7: suit telemetry route, two devices, DCU battery, polarity, which DCU | NASA, through mission leads | Dec 10 |
 | Sockets and Newtonsoft JSON in the headset build; pinch in gloves | Build owners | Dec 13 |
-| Laptop WebSocket port and discovery | Backend owner | Nov 29 |
+| Laptop WebSocket port (8765 in the draft contract) and discovery | Backend owner and UI lead | Nov 29 |
 
 **Decisions needed from leads:**
 

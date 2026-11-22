@@ -31,6 +31,8 @@
 
   <ItemGroup>
     <ProjectReference Include="Suits.Core.csproj" />
+    <!-- Built first, never loaded: "dotnet test" then also fails when the Unity check does not compile. -->
+    <ProjectReference Include="Suits.Core.Tests.UnityCheck.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

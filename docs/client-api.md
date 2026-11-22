@@ -134,7 +134,7 @@ namespace Suits.Core
 }
 ```
 
-A feature adds one installer component to the scene and lists it on `AppRoot`. The installer builds the feature's view models and binds its views, including views it creates later from prefabs. A view derives from the kit's `ViewBase<T>`, whose `Bind` subscribes to the view model's `Changed` event and whose unbind removes the subscription.
+A feature adds one installer component to the scene and lists it on `AppRoot`. The installer builds the feature's view models and binds its views, including views it creates later from prefabs. A view derives from the kit's `ViewBase<T>`: `Bind` stores the view model, and the view subscribes to its `Changed` event while enabled and unsubscribes when disabled.
 
 ```csharp
 using Suits.Core;

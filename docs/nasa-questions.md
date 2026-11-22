@@ -22,7 +22,7 @@ Everything under "What we found" comes from three sources: reading and running t
 
 - **What we found.** The README says "Teams can only have one device connected to TSS". The code does not enforce it: several devices can be assigned to the same group and each receives the stream.
 - **Question.** May we register both our HoloLens and our backend laptop as team devices in the same group at Test Week?
-- **Why it matters.** With both connected, the headset can keep verifying procedure steps and raising suit warnings if the laptop fails. With one, it cannot.
+- **Why it matters.** With both connected, the headset can keep verifying switch steps if the laptop fails, and can keep raising suit warnings if the route from question 1 is open to it. With one, it cannot.
 
 ### 4. Will procedures come from TSS during the run?
 
