@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HenryWashuHe/SUITS_PROCEDURE/procedures/procedure.schema.json",
+  "title": "Procedure definition",
+  "description": "One procedure (egress, ingress, a POI task) as data. The backend engine and the headset fallback engine both execute this file; neither hard-codes steps.",
+  "type": "object",
+  "required": ["id", "version", "title", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string" },
+    "source": { "type": "string", "description": "Where the steps come from, for example a NASA document and page." },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "steps"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "title": { "type": "string" },
+          "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": ["id", "actor", "instruction", "verify"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$", "description": "Stable and unique across all procedures: <procedure>.<section>.<n>." },
+        "actor": {
+          "type": "string",
+          "enum": ["UIA", "DCU", "UIA_AND_DCU", "HMD", "EV"],
+          "description": "Where the EV acts. HMD means the EV only watches the display."
+        },
+        "instruction": { "type": "string", "description": "Text on the step card, in NASA's wording." },
+        "speak": { "type": "string", "description": "Text for text-to-speech when it should differ from the instruction." },
+        "target": {
+          "type": "object",
+          "description": "The physical control this step is about. Drives the switch highlight and the DCU mirror.",
+          "required": ["device", "control"],
+          "additionalProperties": false,
+          "properties": {
+            "device": { "type": "string", "enum": ["uia", "dcu"] },
+            "control": { "type": "string" },
+            "position": { "type": "string", "description": "The position to move the control to, as a normalized value such as ON or PRI." }
+          }
+        },
+        "verify": { "$ref": "#/$defs/verify" },
+        "watch": {
+          "type": "array",
+          "description": "Fields to show live on the step card while the step is active.",
+          "items": { "type": "string" }
+        },
+        "notes": { "type": "string", "description": "For developers. Not shown to the EV." }
+      }
+    },
+    "verify": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "description": "auto: the step completes when every condition holds. manual: the EV confirms by voice or gesture."
+        },
+        "all": {
+          "type": "array",
+          "description": "Conditions on normalized mission state. All must hold. Required when mode is auto.",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/condition" }
+        },
+        "hold_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Conditions must hold continuously for this long. TSS updates about every 1.2 s, so values below 1500 mean one sample."
+        },
+        "manual_override": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the EV may confirm an auto step by hand when the data is missing or stale."
+        }
+      },
+      "if": { "properties": { "mode": { "const": "auto" } } },
+      "then": { "required": ["all"] }
+    },
+    "condition": {
+      "type": "object",
+      "required": ["field", "op", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "field": { "type": "string", "description": "Path in normalized mission state, for example uia.emu_power or suit.oxy_pri_pressure." },
+        "op": { "type": "string", "enum": ["==", "!=", "<", "<=", ">", ">=", "within"] },
+        "value": { "type": ["string", "number", "boolean"] },
+        "tolerance": { "type": "number", "minimum": 0, "description": "Used with within: passes when |field - value| <= tolerance." }
+      },
+      "if": { "properties": { "op": { "const": "within" } } },
+      "then": { "required": ["tolerance"] }
+    }
+  }
+}
