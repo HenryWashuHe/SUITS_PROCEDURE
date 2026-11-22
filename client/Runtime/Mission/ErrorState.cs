@@ -5,6 +5,7 @@ namespace Suits.Core.Mission
     /// <summary>
     /// The four suit error flags of TSS's "error" section. Immutable; two instances with the
     /// same flags are equal.
+    /// Compare with Equals: the == and != operators compare references, not values.
     /// </summary>
     public sealed class ErrorState : IEquatable<ErrorState>
     {

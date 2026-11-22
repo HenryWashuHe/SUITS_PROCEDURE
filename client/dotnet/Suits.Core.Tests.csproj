@@ -18,7 +18,11 @@
     <Compile Include="../Tests/Editor/**/*.cs" LinkBase="Tests" />
   </ItemGroup>
 
-  <!-- NUnit 3, to match the NUnit 3 that the Unity Test Framework ships. -->
+  <!--
+    NUnit 3.14 runs the tests here, but the Unity Test Framework ships NUnit 3.5: use only
+    NUnit 3.5 API in the tests (no Assert.Multiple, for example).
+    Suits.Core.Tests.UnityCheck.csproj compiles the same files against NUnit 3.5 to enforce it.
+  -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="NUnit" Version="3.14.0" />

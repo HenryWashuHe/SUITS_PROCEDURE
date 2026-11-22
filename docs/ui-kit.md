@@ -11,13 +11,43 @@ Sources: the MRTK3 repository (`MixedRealityToolkit/MixedRealityToolkit-Unity`, 
 | Packages | `org.mixedrealitytoolkit.*` (core, input, uxcore, uxcomponents, spatialmanipulation, standardassets, windowsspeech) |
 | XR Interaction Toolkit | Use **2.x**; the MRTK3 sample project pins 2.6.3. The MRTK3 README says 3.0, but every package manifest and all the code are 2.x. |
 | Scene | `MRTK XR Rig.prefab`, no other Main Camera, `MRTKInputSimulator` for the editor, and an EventSystem (the rig has none; copy `EventSystem.prefab` from the MRTK3 sample project) |
-| MRTK profile | A fresh project has no profile assigned. Create our own `MRTKProfile` asset and assign it on both tabs of **Project Settings > MRTK3**: Standalone (used by the Mac editor) and UWP (used by the headset build). |
+| MRTK profile | A fresh project has no profile assigned. On both tabs of **Project Settings > MRTK3**, Standalone (used by the editor) and UWP (used by the headset build), press **Assign MRTK Default**. A profile made with **Create > MRTK > MRTKProfile** is empty and needs the entries in the profile table below. |
+| Input handling | Input System only, as in the MRTK3 sample project. `UnityEngine.Input.GetKeyDown` throws under this setting; kit code reads `Keyboard.current`. |
 | UWP capabilities | Microphone, InternetClient, InternetClientServer, PrivateNetworkClientServer (local network), GazeInput, SpatialPerception, WebCam |
 | UI | Canvas-based (`uxcomponents`), which MRTK3 recommends over its non-canvas set |
-| Canvas | Create with **GameObject > UI > MRTK > Canvas**: world space, scale 0.001, so 1 unit = 1 mm. A plain Unity canvas does not respond to hands. |
+| Canvas | Create with **GameObject > UI > MRTK > Canvas**: an ordinary canvas set to world space at scale 0.001 (1 unit = 1 mm), with no graphic raycaster. A default Unity canvas is screen-space, which is wrong for the headset. MRTK controls take hand input through their own colliders. Stock Unity UI controls (Button, Toggle, ScrollRect) answer hand rays only on a canvas made with **MRTK > Canvas + Graphic Raycasting**; the kit does not use them. |
 | Standard button | `Action Button.prefab`, 32 × 32 mm |
 | Not in MRTK3 | Toast or alert banner, progress bar, tooltip, billboard, haptics. The kit builds the first four; HoloLens has no haptics, so feedback is visual and audio. |
 | Data binding | MRTK3's data-binding and theming package is marked experimental and is not wired into the Canvas prefabs. Do not use it; bind views to view models with C# events. |
+
+**What an MRTK profile must hold.** The default profile (`org.mixedrealitytoolkit.core/Configuration/Default Profiles/MRTKProfile.asset`) has every row. A profile of our own starts as a copy of it, or has each row added by hand.
+
+| Subsystem to tick | Configuration asset | Needed for |
+|---|---|---|
+| `MRTKHandsAggregatorSubsystem` | `MRTKHandsAggregatorConfig` | Pinch and hand joints, real or simulated |
+| `SyntheticHandsSubsystem` | `MRTKSyntheticHandsConfig` | Hands in the input simulator |
+| `OpenXRHandsSubsystem` | none | Hands on the headset |
+| `WindowsKeywordRecognitionSubsystem` | `MRTKWinKeyRecogConfig` | Voice commands |
+| `WindowsTextToSpeechSubsystem` | `MRTKWinTextToSpeechConfig` | Speech output |
+
+- An empty profile starts no subsystem and logs nothing: the scene has no hands, no pinch, no voice and no speech.
+- Ticking a subsystem does not assign its configuration asset. A subsystem that starts without one logs "Configuration could not be retrieved", and the keyword and hands aggregator subsystems then fail on a null reference.
+- The default profile also ticks dictation and accessibility, which the kit does not use. The inspector shows a warning for accessibility, because we do not install that package.
+
+**Where each kit dependency lives.** The kit's assembly definition references the assemblies in the last column. The last row applies to kit test assemblies only.
+
+| Types | Namespace | Assembly |
+|---|---|---|
+| `StatefulInteractable`, `XRSubsystemHelpers`, the interactor interfaces (`IRayInteractor` and the others) | `MixedReality.Toolkit` | `MixedReality.Toolkit.Core` |
+| `IKeywordRecognitionSubsystem`, `TextToSpeechSubsystem`, `IHandsAggregatorSubsystem` | `MixedReality.Toolkit.Subsystems` | `MixedReality.Toolkit.Core` |
+| `PressableButton`, `DialogPool`, `IDialog` | `MixedReality.Toolkit.UX` | `MixedReality.Toolkit.UXCore` |
+| `Follow`, `SolverHandler`, `ObjectManipulator`, `HandConstraintPalmUp` | `MixedReality.Toolkit.SpatialManipulation` | `MixedReality.Toolkit.SpatialManipulation` |
+| `isSelected`, `firstSelectEntered` (inherited from `XRBaseInteractable`) | `UnityEngine.XR.Interaction.Toolkit` | `Unity.XR.Interaction.Toolkit` |
+| `Keyboard` | `UnityEngine.InputSystem` | `Unity.InputSystem` |
+| `InputTestUtilities`, `TestHand` (test assemblies only) | `MixedReality.Toolkit.Input.Tests` | `MixedReality.Toolkit.Input.Runtime.Tests` and `MixedReality.Toolkit.Core.TestUtilities` |
+
+- `Unity.XR.Interaction.Toolkit` is required although no kit script names one of its types. Without it, a script that reads `isSelected` does not compile.
+- The two test assemblies carry the define constraint `UNITY_INCLUDE_TESTS`, so a kit test assembly sets it too.
 
 ## 2. One control, every kind of input
 
@@ -28,13 +58,14 @@ Any object with a collider and a `StatefulInteractable` (or its subclass `Pressa
 | Far ray + pinch | Point the hand ray, pinch thumb and index | Yes: hold Space, left-click |
 | Gaze + pinch | Look at the target, pinch | Yes: Tab + mouse to aim, then pinch |
 | Finger press | Push the button with the index finger | Yes: hold Space, scroll the wheel to push in |
-| Dwell | Hold the ray or gaze on the target for a set time | Yes |
+| Dwell | Hold the ray or gaze on the target for a set time. Off by default: tick **Use Gaze Dwell** or **Use Far Dwell** on the control (1.0 s each by default). | Yes |
 | Voice | Say the control's phrase | **No.** Windows and the headset only |
 | Mouse | Click | Yes, on controls with `UGUIInputAdapter` |
 
 - **Near and far switch by themselves.** Within about 10 cm of a control, the hand's ray and gaze-pinch turn off and finger press turns on.
 - **The hand has to be posed for pinch to count.** The far ray works only while the palm faces away from the user. Gaze + pinch is stricter: the hand must also be raised into view, within 45° of straight ahead.
 - **Only gaze dwell and voice need no hand at all.** Far-ray dwell still needs a tracked hand with the palm facing away.
+- **A far selection is sticky.** By far ray or gaze + pinch, a control stays selected from the moment the pinch closes until it opens, wherever the hand or gaze moves in between. A dropped selection cannot be taken up again until the pinch has opened: pinch amount below 0.5 for the ray, below 0.1 for gaze + pinch.
 - **A release during tracking loss does not click.** This is MRTK3's design, and it is why every kit control also takes a voice phrase.
 
 ## 3. The parts
@@ -46,13 +77,13 @@ Any object with a collider and a `StatefulInteractable` (or its subclass `Pressa
 | `HoldToConfirm` | Actions that must not fire by accident | `StatefulInteractable.isSelected` plus a timer | Yes |
 | `VoiceCommands` | Phrases that work without looking at anything | Keyword recognition subsystem | Stand-in: keyboard keys |
 | `PinchGesture` | A pinch with no target, for example "drop a pin here" | Hands aggregator, `TryGetPinchProgress` | Yes |
-| `PalmUp` / hand menu | A menu that appears when the palm faces the user | `HandConstraintPalmUp`, `HandMenuBase.prefab` | Yes, by rotating the hand |
+| `PalmUp` / hand menu | A menu that appears when the palm faces the user | `HandConstraintPalmUp`, `HandMenuBase.prefab` | Yes: rotate the hand and, while **Use Gaze Activation** is on, aim the eye gaze at the palm (Tab + mouse) |
 | `FloatingPanel` | A panel that follows the user and can be pinned | `Follow` solver, `ObjectManipulator` | Yes |
 | `AlertBanner` | A message that appears centred, then docks to the edge | `Follow` solver on a small canvas | Yes |
 | `ConfirmDialog` | A yes/no question | `DialogPool`, `CanvasDialog.prefab` | Yes |
 | `StepProgress`, `LiveValue` | "6 of 26" bar; a live number with its target | Plain UGUI on an MRTK canvas | Yes |
 | `WorldLabel` | A label fixed in the world that faces the user | Small script (MRTK3 has no billboard) | Yes |
-| `SpeechOut` | Reading text aloud | Text-to-speech subsystem | Stand-in: logs the sentence |
+| `SpeechOut` | Reading text aloud; chimes | Text-to-speech subsystem; `AudioSource` for chimes | Stand-in: logs the sentence |
 
 ## 4. How to build each part
 
@@ -116,7 +147,7 @@ using UnityEngine.Events;
 public class HoldToConfirm : MonoBehaviour
 {
     [SerializeField] private float holdSeconds = 1.5f;
-    [SerializeField] private float dropoutGraceSeconds = 0.25f;   // brief tracking loss
+    [SerializeField] private float dropoutGraceSeconds = 0.25f;   // short gap between two presses
     public UnityEvent Confirmed = new UnityEvent();
     public UnityEvent Cancelled = new UnityEvent();
     public float Progress { get; private set; }
@@ -149,7 +180,9 @@ public class HoldToConfirm : MonoBehaviour
 }
 ```
 
-Voice and dwell hold a selection for only 0.3 s, so they can never complete a hold. Turn both off on this control and give it a separate spoken path, such as a phrase followed by a `ConfirmDialog`.
+- Voice and dwell hold a selection for only 0.3 s, so they can never complete a hold. Turn both off on this control and give it a separate spoken path, such as a phrase followed by a `ConfirmDialog`.
+- A far selection is sticky (section 2), so moving the ray off the control does not cancel a hold. The only way to cancel is to open the pinch before the time is up. Show that on the control.
+- The grace time joins two presses made in quick succession. It does not ride through tracking loss, because MRTK3 will not select again until the pinch has opened. Test on the device how often tracking drops a hold, and set `holdSeconds` from that.
 
 ### VoiceCommands
 
@@ -158,18 +191,60 @@ MRTK3 routes speech through a keyword recognition subsystem. Its only implementa
 ```csharp
 using MixedReality.Toolkit;
 using MixedReality.Toolkit.Subsystems;
+using UnityEngine;
 
-IKeywordRecognitionSubsystem keywords = XRSubsystemHelpers.KeywordRecognitionSubsystem;   // null on a Mac
-if (keywords != null)
+public class VoiceExample : MonoBehaviour
 {
-    keywords.CreateOrGetEventForKeyword("next step").AddListener(OnNextStep);
+    private void Start()   // not Awake or OnEnable: MRTK3 may not have started the subsystem yet
+    {
+        IKeywordRecognitionSubsystem keywords = XRSubsystemHelpers.KeywordRecognitionSubsystem;
+        if (keywords != null)
+        {
+            keywords.CreateOrGetEventForKeyword("confirm").AddListener(OnConfirm);
+        }
+    }
+
+    private void OnConfirm() => Debug.Log("confirm");
 }
 ```
 
-- The kit wraps this in `IVoiceCommands.Register(phrase, handler)`. On a Mac the stand-in maps each phrase to a keyboard key, so a feature can be developed and tested without speech.
-- A phrase registered this way is global: it works without looking at anything. A phrase set on a control fires only while the control has focus, unless **Voice Requires Focus** is off.
-- To switch voice on: tick the keyword subsystem in our MRTK profile, activate the rig's `MRTK Speech` object (inactive by default), and declare the Microphone capability. Until all three are done, voice does nothing and reports no error.
-- Phrases are matched in lower case. Keep them short, distinct from one another, and identical to the button label ("see it, say it").
+The kit wraps this in `IVoiceCommands.Register(phrase, handler)`. A phrase registered this way is global: it works without looking at anything. A phrase set on a control fires only while the control has focus, unless **Voice Requires Focus** is off.
+
+Phrases of the procedure feature:
+
+| Phrase | Effect |
+|---|---|
+| "confirm" | Confirms the current step when it is manual or blocked |
+| "repeat" | Reads the current step again |
+| "show steps", "hide steps" | Opens and closes the full step list |
+| "mute" | Turns routine step reading off; said again, turns it back on. Alerts are always spoken. |
+| "override" | Ends an auto step whose data never matches. It always opens a `ConfirmDialog` first. |
+
+Switching voice on:
+
+- Tick the keyword subsystem in the MRTK profile (the default profile has it) and declare the Microphone capability. That is enough for global phrases.
+- For keywords set on controls, also activate the rig's `MRTK Speech` object, which is inactive by default. It holds the `SpeechInteractor`, which serves control keywords only.
+- A missed step is almost silent. The only signals are one console warning from `SpeechInteractor` when no keyword subsystem is running, and an entry in MRTK3's project validation.
+
+When to look the subsystem up:
+
+- MRTK3 creates its subsystems in `MRTKLifecycleManager.Awake` and starts them in its `OnEnable`, on the `MRTK XR Rig` root. The helpers return running subsystems only, and script order between objects is not fixed.
+- A lookup in another object's `Awake` or `OnEnable` can therefore return null on the headset too. Kit services look subsystems up in `Start` or later.
+- A null can mean "too early" as well as "not on this platform". The kit chooses the Mac stand-in by platform (`#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX`), never by a null result. A null on Windows or the headset is logged as an error.
+
+The Mac stand-in:
+
+- It maps each phrase to a keyboard key, so a feature can be developed and tested without speech.
+- It reads keys through the Input System (`Keyboard.current`), because the project runs with Input System only.
+- It uses digits and function keys, which the input simulator leaves free. Taken by the simulator: W A S D Q E, the arrow keys, Page Up, Page Down, Space, Left Shift, Left Ctrl, Right Ctrl, Left Alt, Tab, T, Y, F, G and P.
+
+Rules for phrases:
+
+- **Casing.** MRTK3 lower-cases the keywords set on controls. It stores a phrase passed to the subsystem as given, so `Register` lower-cases it.
+- **Register once, at start-up.** Each new phrase, and each `RemoveKeyword`, rebuilds the Windows recognizer on the next frame.
+- **Disposing a registration removes its listener only.** The kit never calls `RemoveKeyword`, which would also silence every control that uses the same phrase.
+- **One voice path per action.** A global phrase and a control keyword with the same text share one event, and both fire. Use a control keyword or a global phrase, never both.
+- **Wording.** Keep phrases short, distinct from one another, and identical to the button label ("see it, say it").
 
 ### PinchGesture
 
@@ -220,6 +295,15 @@ Start from `HandMenuBase.prefab` (`uxcomponents/HandMenu`). It combines `SolverH
 
 A world-space canvas that follows the user at a distance, without being locked to the head, and can be pinned.
 
+MRTK3 ships two follow-and-pin references. Open them before building ours:
+
+| Prefab | Package | Solver and distance | Pin wiring |
+|---|---|---|---|
+| `NearMenuBase.prefab` | `uxcomponents` (`NearMenu` folder) | `RadialView`, 0.3 to 0.6 m | A Pin toggle switches the solver off and on. Grabbing the bar switches the solver off directly and leaves the toggle as it was. A menu that was following therefore still shows "not pinned" after a grab, although it no longer follows. |
+| `Slate.prefab` | `uxcomponents.noncanvas`, which we do not install; read it in the MRTK3 repository | `Follow`, 0.3 to 0.9 m | A follow toggle switches the solver on and off. Grabbing the bar calls `ForceSetToggled(false)` on the toggle, so toggle and solver stay in step. |
+
+We build our own because both are tuned for finger-press range. Wire the grab as the slate does, which is what the script below does. Copy the near menu's grab bar: `ObjectManipulator`, `ConstraintManager` with `FaceUserConstraint`, and `UGUIInputAdapterDraggable` so the bar can be dragged with the mouse in the editor.
+
 1. Root object with `SolverHandler` (Tracked Target Type = Head) and `Follow`.
 2. Under it, an MRTK canvas with a backplate (`UIPanelBackplate_R16.prefab`). The prefab arrives as a centred 40 × 40 square; set its anchors to stretch.
 3. A grab bar: `BoxCollider`, `ObjectManipulator` with **Host Transform** set to the root. Give the collider about 10 mm of depth; on a canvas a default collider is 1 mm thick and hard to hit.
@@ -246,24 +330,33 @@ public class FloatingPanel : MonoBehaviour
 }
 ```
 
-Starting values for a procedure panel at arm's length and beyond, to tune on the device:
+Starting values for a 300 × 200 mm procedure panel at arm's length and beyond, to tune on the device:
 
 | `Follow` setting | Value | Why |
 |---|---|---|
 | Min / Default / Max Distance | 1.0 / 1.25 / 1.6 m | Readable without near focus; reachable by ray |
-| Max View Horizontal / Vertical Degrees | 40 / 30 | These are full widths, so ±20° and ±15°, about the HoloLens view. The panel moves only when it is leaving view. |
+| Max View Horizontal / Vertical Degrees | 25 / 17 | Keeps the whole panel inside the 43° × 29° view (worked out below) |
 | Move Lerp Time | 0.5 to 1.0 s | Drifts back into view without snapping |
 
-- Inside that cone the panel stays fixed in the world. That is what makes it a tag-along and not head-locked.
+How the cone is chosen:
+
+- The two angles are full widths, and the solver measures them to the panel's centre. With 25 / 17 the centre may sit up to 12.5° to the side and 8.5° up or down before the solver moves the panel.
+- The panel's edges reach half its angular size further. At the 1.0 m minimum the panel spans 17.1° × 11.4°, so its edges reach at most 12.5 + 8.5 = 21.0° and 8.5 + 5.7 = 14.2°. The view reaches 21.5° and 14.5°. At greater distances the panel spans less and the margin grows.
+- The rule for another panel: horizontal cone = 43° minus the panel's angular width at Min Distance, vertical cone = 29° minus its angular height.
+- MRTK3's default cone is 30 / 20. With that or anything larger, part of this panel is off the display before the solver reacts.
+
+Other behaviour:
+
+- Inside the cone the panel stays fixed in the world. That is what makes it a tag-along and not head-locked.
 - A solver left enabled overrides a manual move every frame. Pinning must disable the solver, as the script does.
-- Stock MRTK3 dialogs and slates follow at 0.3 to 0.9 m, which is finger-press range. Override the distances for anything used by ray.
+- Stock MRTK3 dialogs and slates follow at 0.3 to 0.9 m, which is finger-press range. Override the distances for anything used by ray. For dialogs, see ConfirmDialog.
 
 ### AlertBanner
 
 MRTK3 has no toast. Build a small canvas with `SolverHandler` (Head) and a `Follow` with a tight cone (about 8° × 5°) and equal min, default and max distance.
 
 - To show it centred: clear `SolverHandler.AdditionalRotation` and call `Follow.Recenter()`.
-- To dock it: set `AdditionalRotation` to pitch the tracked target up by about 9°. The tight cone drags the banner to the top edge.
+- To dock it: set `AdditionalRotation` to `new Vector3(-9f, 0f, 0f)`, which pitches the tracked target up by 9° (a positive X angle pitches down). The tight cone drags the banner to the top edge.
 - Give it no colliders, so it never blocks a ray or a press.
 - Keep the banner's centre plus half its height under about 14°, or it leaves the view.
 
@@ -272,15 +365,32 @@ MRTK3 has no toast. Build a small canvas with `SolverHandler` (Head) and a `Foll
 One `DialogPool` in the scene; any feature calls:
 
 ```csharp
-dialogPool.Get()
-    .SetHeader("Abort procedure?")
-    .SetBody("Progress on this step will be lost.")
-    .SetPositive("Abort", _ => session.Abort())
-    .SetNegative("Cancel")
-    .Show();
+using System;
+using MixedReality.Toolkit.UX;
+using UnityEngine;
+
+public class AbortPrompt : MonoBehaviour
+{
+    [SerializeField] private DialogPool dialogPool;
+
+    public void Ask(Action onAbort, Action onCancelled)
+    {
+        IDialog dialog = dialogPool.Get()
+            .SetHeader("Abort procedure?")
+            .SetBody("Progress on this step will be lost.")
+            .SetPositive("Abort", _ => onAbort())
+            .SetNegative("Cancel", _ => onCancelled());
+        dialog.OnDismissed += args => { if (args.Choice == null) onCancelled(); };   // replaced by another dialog
+        dialog.Show();
+    }
+}
 ```
 
-Only one dialog is visible at a time across the whole app; a second call dismisses the first.
+- **One dialog at a time.** Only one dialog is visible across the whole app; a second `Get()` dismisses the first.
+- **Dismissal calls neither button callback.** A dialog dismissed this way raises only `OnDismissed`, with `Choice == null`; `ShowAsync` returns the same. The kit's `ConfirmDialog` treats that as "cancelled", as the sample does.
+- **Follow distance.** `CanvasDialog.prefab` has no `Follow`. `Dialog.Awake` adds one in code when the prefab has none, with the defaults of 0.3 / 0.7 / 0.9 m, so the stock prefab has nothing to edit. The kit uses a variant of `CanvasDialog.prefab` that carries a `Follow` with our distances (adding it also adds `SolverHandler`), assigned as the `DialogPool`'s **Dialog Prefab**.
+- **Voice.** The stock dialog buttons keep the default keyword "select" with focus required, and `Dialog` does not expose its buttons. A script on the kit's variant holds references to the buttons. When a dialog is shown, it sets each visible button's `SpeechRecognitionKeyword` to the label in lower case and turns `VoiceRequiresFocus` off. These are control keywords, so the `MRTK Speech` object must be active.
+- **Labels.** A dialog label must not repeat a global phrase, because the two would share one event. The dialog that follows "override" offers "Yes" and "Cancel".
 
 ### StepProgress, LiveValue, WorldLabel
 
@@ -290,20 +400,51 @@ Only one dialog is visible at a time across the whole app; a second call dismiss
 
 ### SpeechOut
 
-`ISpeechOut.Say(text, priority)`. View models call it; views do not.
+`ISpeechOut.Say(text, priority)`, `Chime(kind)` and `Stop()`. View models call them; views do not.
 
 ```csharp
+using System.Threading.Tasks;
 using MixedReality.Toolkit;
 using MixedReality.Toolkit.Subsystems;
+using UnityEngine;
 
-TextToSpeechSubsystem tts = XRSubsystemHelpers.GetFirstRunningSubsystem<TextToSpeechSubsystem>();
-bool spoke = tts != null && await tts.TrySpeak("UIA. Oxygen vent, open.", audioSource);
+public class SpeechExample : MonoBehaviour
+{
+    [SerializeField] private AudioSource audioSource;
+
+    public async Task<bool> SpeakAsync(string text)   // main thread, in Start or later
+    {
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        Debug.Log("[speech] " + text);                // stand-in: TrySpeak must not run on macOS
+        return await Task.FromResult(false);
+#else
+        TextToSpeechSubsystem tts = XRSubsystemHelpers.GetFirstRunningSubsystem<TextToSpeechSubsystem>();
+        return tts != null && await tts.TrySpeak(text, audioSource);
+#endif
+    }
+}
 ```
 
-- `TrySpeak` needs an `AudioSource` and plays through it. A new call replaces the one in progress.
-- MRTK3 has no queue, no priority and no stop. The kit adds them: alerts interrupt routine reading, and stopping is `audioSource.Stop()`.
-- On a Mac the subsystem is present but does nothing: `TrySpeak` returns false. The stand-in logs the sentence when that happens, so do not use "is the subsystem null" as the test.
-- Each call creates an audio clip that MRTK3 never frees. The kit destroys the previous clip it created.
+What `TrySpeak` does:
+
+- It needs an `AudioSource`. It first synthesizes the audio, which it awaits, then sets `audioSource.clip` and calls `Play()`.
+- It returns `Task<bool>` and creates an `AudioClip`, so it is awaited inside an async method on the main thread. `ISpeechOut.Say` returns void: it starts a private async method and logs any exception from it.
+- MRTK3 does no ordering and no cancelling. Two overlapping calls can finish out of order: the one that finishes synthesizing last is the one heard, and a call still synthesizing starts to play even after `audioSource.Stop()`.
+- Each call creates an audio clip that MRTK3 never frees.
+
+What the kit adds:
+
+- **One call at a time.** The kit runs a single `TrySpeak` and queues the rest, so sentences are heard in the order they were asked for.
+- **A sequence number per request.** After the await, the kit stops the source if a newer request or a `Stop()` arrived in the meantime.
+- **Priority.** An alert raises the sequence number, stops the source and goes next. Routine reading waits.
+- **Clean-up.** The kit destroys the previous clip it created.
+- **Chimes.** `Chime(kind)` plays a short clip with `PlayOneShot` on a second `AudioSource`, so a chime never cuts a sentence off.
+
+On a Mac:
+
+- The subsystem is present when ticked in the profile, but does nothing. `TrySpeak` returns false, and its first call logs an error ("The Windows Text-To-Speech subsystem is not supported on the current platform").
+- An unexpected error log fails a Unity play-mode test, and rule 3 in section 7 asks for a play-mode test per part. So the kit never calls `TrySpeak` on macOS: it chooses the stand-in by platform, as in the sample, and the stand-in logs the sentence.
+- The lookup rules under VoiceCommands apply here too: look the subsystem up in `Start` or later, and treat a null on Windows or the headset as an error.
 
 ## 5. Designing for gloves, low light and a small view
 
@@ -317,7 +458,7 @@ bool spoke = tts != null && await tts.TrySpeak("UIA. Oxygen vent, open.", audioS
 
 | Action | Keys |
 |---|---|
-| Right hand / left hand | Hold Space / hold Left Shift (T and Y latch a hand on) |
+| Right hand / left hand | Hold Space / hold Left Shift. To latch a hand on without holding: Y for the right hand, T for the left. |
 | Pinch | Left mouse button while holding the hand key |
 | Push the hand in or out (finger press) | Hand key + mouse wheel |
 | Rotate the hand (palm up) | Left Ctrl + mouse (right hand), Left Alt + mouse (left hand) |
@@ -333,6 +474,6 @@ bool spoke = tts != null && await tts.TrySpeak("UIA. Oxygen vent, open.", audioS
 
 1. A kit part wraps MRTK3 and exposes plain events and properties. Features do not import MRTK3 namespaces.
 2. Anything that only runs on Windows or the device (voice, speech) sits behind an interface with a stand-in for the Mac editor.
-3. Each part ships with a play-mode test. MRTK3's own tests simulate hands with `InputTestUtilities` and `TestHand`; ours can do the same once `Packages/manifest.json` lists the MRTK3 core and input packages and `com.unity.inputsystem` under `testables`.
+3. Each part ships with a play-mode test. MRTK3's own tests simulate hands with `InputTestUtilities` and `TestHand`; ours can do the same once `Packages/manifest.json` lists the MRTK3 core and input packages and `com.unity.inputsystem` under `testables`, and the test assembly references the two test assemblies in the table of section 1.
 4. Anything under an MRTK3 `Experimental` folder (scroll lists, in-scene keyboard) is used only through a kit wrapper, because MRTK3 may change it.
 5. Looks are set by theme tokens and prefab variants from the UI design team, never by values typed into a kit script.

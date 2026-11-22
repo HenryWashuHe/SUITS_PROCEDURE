@@ -166,7 +166,10 @@ namespace Suits.Core.Mission
         /// </summary>
         /// <param name="group">The group.</param>
         /// <param name="now">The current time.</param>
-        /// <returns>The age, or null when the group has no data.</returns>
+        /// <returns>
+        /// The age, or null when the group has no data. Negative when the sample is dated
+        /// after <paramref name="now"/>, which <see cref="IsStale"/> treats as stale.
+        /// </returns>
         public TimeSpan? Age(MissionGroup group, TimeSpan now)
         {
             Slot slot = SlotOf(group);
@@ -174,16 +177,23 @@ namespace Suits.Core.Mission
         }
 
         /// <summary>
-        /// Tells whether a group must not be relied on: it has no data, or its sample is
-        /// older than the group's stale limit.
+        /// Tells whether a group must not be relied on: it has no data, its sample is older
+        /// than the group's stale limit, or its sample is dated after <paramref name="now"/>.
+        /// The last case means that two callers use different clocks; the sample cannot be
+        /// trusted, so the group reads as stale rather than as fresh.
         /// </summary>
         /// <param name="group">The group.</param>
         /// <param name="now">The current time.</param>
-        /// <returns>True when the group has no data or its age is greater than <see cref="GetStaleAfter"/>.</returns>
+        /// <returns>True when the group has no data, or its age is negative or greater than <see cref="GetStaleAfter"/>.</returns>
         public bool IsStale(MissionGroup group, TimeSpan now)
         {
             Slot slot = SlotOf(group);
-            return slot.Value == null || now - slot.MeasuredAt > slot.StaleAfter;
+            if (slot.Value == null)
+            {
+                return true;
+            }
+            TimeSpan age = now - slot.MeasuredAt;
+            return age < TimeSpan.Zero || age > slot.StaleAfter;
         }
 
         /// <summary>
@@ -255,65 +265,51 @@ namespace Suits.Core.Mission
         /// </returns>
         public bool TryGetField(string path, TimeSpan now, out FieldValue value)
         {
-            value = default(FieldValue);
-            if (path == null)
-            {
-                return false;
-            }
-            int dot = path.IndexOf('.');
-            if (dot <= 0 || dot == path.Length - 1)
-            {
-                return false;
-            }
-            string name = path.Substring(dot + 1);
-            switch (path.Substring(0, dot))
-            {
-                case "uia": return TryGetUiaField(name, !IsStale(MissionGroup.Uia, now), out value);
-                case "dcu": return TryGetDcuField(name, !IsStale(MissionGroup.Dcu, now), out value);
-                case "suit": return TryGetSuitField(name, !IsStale(MissionGroup.Suit, now), out value);
-                case "error": return TryGetErrorField(name, !IsStale(MissionGroup.Error, now), out value);
-                case "eva": return TryGetEvaField(name, !IsStale(MissionGroup.Eva, now), out value);
-                default: return false;
-            }
-        }
-
-        private bool TryGetUiaField(string name, bool fresh, out FieldValue value)
-        {
+            // One switch over the whole path, so that reading a fixed field allocates nothing:
+            // the procedure engine reads fields every frame.
             UiaState uia = Uia ?? UiaState.Unknown;
-            switch (name)
-            {
-                case "emu_power": value = Switch(SwitchText.Of(uia.EmuPower), fresh); return true;
-                case "water_supply": value = Switch(SwitchText.Of(uia.WaterSupply), fresh); return true;
-                case "water_waste": value = Switch(SwitchText.Of(uia.WaterWaste), fresh); return true;
-                case "o2_supply": value = Switch(SwitchText.Of(uia.O2Supply), fresh); return true;
-                case "o2_vent": value = Switch(SwitchText.Of(uia.O2Vent), fresh); return true;
-                case "depress_pump": value = Switch(SwitchText.Of(uia.DepressPump), fresh); return true;
-                default: value = default(FieldValue); return false;
-            }
-        }
-
-        private bool TryGetDcuField(string name, bool fresh, out FieldValue value)
-        {
             DcuState dcu = Dcu ?? DcuState.Unknown;
-            switch (name)
+            ErrorState error = Error;
+            EvaState eva = Eva;
+            switch (path)
             {
-                case "batt": value = Switch(SwitchText.Of(dcu.Batt), fresh); return true;
-                case "oxy": value = Switch(SwitchText.Of(dcu.Oxy), fresh); return true;
-                case "comm": value = Switch(SwitchText.Of(dcu.Comm), fresh); return true;
-                case "fan": value = Switch(SwitchText.Of(dcu.Fan), fresh); return true;
-                case "pump": value = Switch(SwitchText.Of(dcu.Pump), fresh); return true;
-                case "co2": value = Switch(SwitchText.Of(dcu.Co2), fresh); return true;
-                default: value = default(FieldValue); return false;
+                case "uia.emu_power": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.EmuPower)); return true;
+                case "uia.water_supply": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.WaterSupply)); return true;
+                case "uia.water_waste": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.WaterWaste)); return true;
+                case "uia.o2_supply": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.O2Supply)); return true;
+                case "uia.o2_vent": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.O2Vent)); return true;
+                case "uia.depress_pump": value = Switch(MissionGroup.Uia, now, SwitchText.Of(uia.DepressPump)); return true;
+                case "dcu.batt": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Batt)); return true;
+                case "dcu.oxy": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Oxy)); return true;
+                case "dcu.comm": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Comm)); return true;
+                case "dcu.fan": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Fan)); return true;
+                case "dcu.pump": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Pump)); return true;
+                case "dcu.co2": value = Switch(MissionGroup.Dcu, now, SwitchText.Of(dcu.Co2)); return true;
+                case "error.fan_error": value = Flag(MissionGroup.Error, now, error != null && error.FanError); return true;
+                case "error.oxy_error": value = Flag(MissionGroup.Error, now, error != null && error.OxyError); return true;
+                case "error.power_error": value = Flag(MissionGroup.Error, now, error != null && error.PowerError); return true;
+                case "error.scrubber_error": value = Flag(MissionGroup.Error, now, error != null && error.ScrubberError); return true;
+                case "eva.started": value = Flag(MissionGroup.Eva, now, eva != null && eva.Started); return true;
+                case "eva.elapsed_s":
+                    value = FieldValue.OfNumber(eva != null ? eva.ElapsedSeconds : double.NaN, !IsStale(MissionGroup.Eva, now));
+                    return true;
+                default: return TryGetSuitField(path, now, out value);
             }
         }
 
-        private bool TryGetSuitField(string name, bool fresh, out FieldValue value)
+        private bool TryGetSuitField(string path, TimeSpan now, out FieldValue value)
         {
+            const string prefix = "suit.";
+            if (path == null || path.Length <= prefix.Length || !path.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                value = default(FieldValue);
+                return false;
+            }
             SuitState suit = Suit;
             double number;
-            if (suit != null && suit.Values.TryGetValue(name, out number))
+            if (suit != null && suit.Values.TryGetValue(path.Substring(prefix.Length), out number))
             {
-                value = FieldValue.OfNumber(number, fresh);
+                value = FieldValue.OfNumber(number, !IsStale(MissionGroup.Suit, now));
             }
             else
             {
@@ -322,33 +318,14 @@ namespace Suits.Core.Mission
             return true;
         }
 
-        private bool TryGetErrorField(string name, bool fresh, out FieldValue value)
+        private FieldValue Switch(MissionGroup group, TimeSpan now, string text)
         {
-            ErrorState error = Error;
-            switch (name)
-            {
-                case "fan_error": value = FieldValue.OfBool(error != null && error.FanError, fresh); return true;
-                case "oxy_error": value = FieldValue.OfBool(error != null && error.OxyError, fresh); return true;
-                case "power_error": value = FieldValue.OfBool(error != null && error.PowerError, fresh); return true;
-                case "scrubber_error": value = FieldValue.OfBool(error != null && error.ScrubberError, fresh); return true;
-                default: value = default(FieldValue); return false;
-            }
+            return FieldValue.OfText(text, text != FieldValue.UnknownText && !IsStale(group, now));
         }
 
-        private bool TryGetEvaField(string name, bool fresh, out FieldValue value)
+        private FieldValue Flag(MissionGroup group, TimeSpan now, bool flag)
         {
-            EvaState eva = Eva;
-            switch (name)
-            {
-                case "started": value = FieldValue.OfBool(eva != null && eva.Started, fresh); return true;
-                case "elapsed_s": value = FieldValue.OfNumber(eva != null ? eva.ElapsedSeconds : double.NaN, fresh); return true;
-                default: value = default(FieldValue); return false;
-            }
-        }
-
-        private static FieldValue Switch(string text, bool fresh)
-        {
-            return FieldValue.OfText(text, fresh && text != FieldValue.UnknownText);
+            return FieldValue.OfBool(flag, !IsStale(group, now));
         }
 
         private void Store(MissionGroup group, object state, MissionSource source, TimeSpan receivedAt, TimeSpan age)

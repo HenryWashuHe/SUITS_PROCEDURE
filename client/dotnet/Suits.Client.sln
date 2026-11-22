@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Suits.Core", "Suits.Core.cs
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Suits.Core.Tests", "Suits.Core.Tests.csproj", "{1E0BE88B-39F8-4BED-BA9D-110A66B4179F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Suits.Core.Tests.UnityCheck", "Suits.Core.Tests.UnityCheck.csproj", "{F34C2A2B-A894-4E45-A99B-B9168E4C2DAF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{1E0BE88B-39F8-4BED-BA9D-110A66B4179F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E0BE88B-39F8-4BED-BA9D-110A66B4179F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E0BE88B-39F8-4BED-BA9D-110A66B4179F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F34C2A2B-A894-4E45-A99B-B9168E4C2DAF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F34C2A2B-A894-4E45-A99B-B9168E4C2DAF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F34C2A2B-A894-4E45-A99B-B9168E4C2DAF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F34C2A2B-A894-4E45-A99B-B9168E4C2DAF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

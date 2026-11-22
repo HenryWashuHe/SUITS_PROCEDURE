@@ -4,6 +4,7 @@ namespace Suits.Core.Mission
 {
     /// <summary>
     /// EVA status. Immutable; two instances with the same values are equal.
+    /// Compare with Equals: the == and != operators compare references, not values.
     /// </summary>
     public sealed class EvaState : IEquatable<EvaState>
     {
@@ -11,7 +12,7 @@ namespace Suits.Core.Mission
         /// Creates an EVA state.
         /// </summary>
         /// <param name="started">Whether the EVA has been started in TSS.</param>
-        /// <param name="elapsedSeconds">Seconds since the EVA started.</param>
+        /// <param name="elapsedSeconds">Seconds since the EVA started, on the source's own clock.</param>
         public EvaState(bool started, double elapsedSeconds)
         {
             Started = started;
@@ -24,7 +25,10 @@ namespace Suits.Core.Mission
         /// </summary>
         public bool Started { get; }
 
-        /// <summary>Seconds since the EVA started, as the source reports them. Field "eva.elapsed_s".</summary>
+        /// <summary>
+        /// Seconds since <see cref="Started"/> turned true, counted by the source's own clock.
+        /// It is not TSS's eva_elapsed_time, which counts simulation ticks. Field "eva.elapsed_s".
+        /// </summary>
         public double ElapsedSeconds { get; }
 
         /// <summary>

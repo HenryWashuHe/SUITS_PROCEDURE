@@ -324,6 +324,33 @@ namespace Suits.Core.Tests
         }
 
         [Test]
+        public void IsStale_ASampleDatedAfterNow_IsStale_NotFresh()
+        {
+            // A source stamped its sample with another clock. It must read as unknown, not
+            // as a fresh value, until the clock passes it.
+            _state.Apply(UiaOff, MissionSource.Mock, Seconds(1000), TimeSpan.Zero);
+            FieldValue power;
+
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(10)), Is.True);
+            Assert.That(_state.Age(MissionGroup.Uia, Seconds(10)), Is.EqualTo(Seconds(-990)));
+            Assert.That(_state.TryGetField("uia.emu_power", Seconds(10), out power), Is.True);
+            Assert.That(power.IsKnown, Is.False);
+
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(1000)), Is.False);
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(1004.1)), Is.True);
+        }
+
+        [Test]
+        public void Tick_ASampleDatedAfterNow_IsNotReportedFresh()
+        {
+            _state.Apply(UiaOff, MissionSource.Mock, Seconds(1000), TimeSpan.Zero);
+
+            _state.Tick(Seconds(10));
+
+            Assert.That(_staleEvents, Is.Empty);
+        }
+
+        [Test]
         public void IsStale_UsesEachGroupsOwnLimit()
         {
             _state.Apply(UiaOff, MissionSource.Mock, Seconds(0), TimeSpan.Zero);

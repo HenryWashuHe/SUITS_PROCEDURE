@@ -68,7 +68,7 @@ namespace Suits.Core.Tss
 
         private static SsuStatus ToStatus(byte value)
         {
-            return value <= (byte)SsuStatus.Ready ? (SsuStatus)value : SsuStatus.Unknown;
+            return value <= (byte)SsuStatus.Complete ? (SsuStatus)value : SsuStatus.Unknown;
         }
 
         private static SsuMode ToMode(byte value)

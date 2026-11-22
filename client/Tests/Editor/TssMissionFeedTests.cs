@@ -94,6 +94,60 @@ namespace Suits.Core.Tests
         }
 
         [Test]
+        public void Sample_IsAsOldAsTheTimeSinceThePreviousTick()
+        {
+            using (new TssMissionFeed(_link, new SwitchMapper(), _state))
+            {
+                _link.Tick(Seconds(20));
+                DeliverTelemetry(TssDevice.Uia, 0, 0, 0, 0, 0, 0);
+                DeliverTelemetry(TssDevice.Dcu, 0, 0, 0, 0, 0, 0);
+                _link.Tick(Seconds(20.25));
+            }
+
+            Assert.That(_state.Age(MissionGroup.Uia, Seconds(20.25)), Is.EqualTo(Seconds(0.25)));
+            Assert.That(_state.Age(MissionGroup.Dcu, Seconds(20.25)), Is.EqualTo(Seconds(0.25)));
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(20.25)), Is.False);
+        }
+
+        [Test]
+        public void Sample_ThatWaitedAcrossALongGapBetweenTicks_IsStoredStale()
+        {
+            using (new TssMissionFeed(_link, new SwitchMapper(), _state))
+            {
+                _link.Tick(Seconds(0));
+                DeliverTelemetry(TssDevice.Uia, 1, 0, 0, 0, 0, 0);
+
+                // A stall of the main thread: the packet waited up to 60 s in the queue.
+                _link.Tick(Seconds(60));
+            }
+            FieldValue power;
+
+            Assert.That(_state.Age(MissionGroup.Uia, Seconds(60)), Is.EqualTo(Seconds(60)));
+            Assert.That(_state.IsStale(MissionGroup.Uia, Seconds(60)), Is.True);
+            Assert.That(_state.TryGetField("uia.emu_power", Seconds(60), out power), Is.True);
+            Assert.That(power.IsKnown, Is.False);
+            Assert.That(_link.State, Is.Not.EqualTo(LinkState.Streaming));
+        }
+
+        [Test]
+        public void Sample_ThatWaitedAcrossALongGap_DoesNotReplaceAFresherBackendSample()
+        {
+            UiaState fromBackend = new UiaState(
+                OnOff.Off, OpenClosed.Closed, OpenClosed.Closed, OpenClosed.Closed, OpenClosed.Closed, OnOff.Off);
+            using (new TssMissionFeed(_link, new SwitchMapper(), _state))
+            {
+                _link.Tick(Seconds(0));
+                DeliverTelemetry(TssDevice.Uia, 1, 0, 0, 0, 0, 0);
+                _state.Apply(fromBackend, MissionSource.Backend, Seconds(60), Seconds(0.35));
+
+                _link.Tick(Seconds(60));
+            }
+
+            Assert.That(_state.Uia, Is.EqualTo(fromBackend));
+            Assert.That(_state.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.Backend));
+        }
+
+        [Test]
         public void Dispose_StopsFeeding()
         {
             TssMissionFeed feed = new TssMissionFeed(_link, new SwitchMapper(), _state);

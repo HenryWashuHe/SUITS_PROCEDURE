@@ -11,7 +11,7 @@ namespace Suits.Core.Tss
         /// <summary>Spinning. Depth and temperature are rising.</summary>
         Drilling = 1,
 
-        /// <summary>Reached 35 °C and locked itself until it cools to 25 °C.</summary>
+        /// <summary>Reached 35 degrees Celsius and locked itself until it cools to 25 degrees Celsius.</summary>
         Overheated = 2,
 
         /// <summary>Pulling out of the hole on its own.</summary>

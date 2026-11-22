@@ -61,7 +61,7 @@
         "verify": { "$ref": "#/$defs/verify" },
         "watch": {
           "type": "array",
-          "description": "Fields to show live on the step card while the step is current.",
+          "description": "Fields to show live on the step card while the step is current. Each must be the field of one of the step's conditions.",
           "items": { "type": "string", "pattern": "^(uia|dcu|suit|error|eva)\\.[a-z0-9_]+$" }
         },
         "notes": { "type": "string", "description": "For developers. Not shown to the EV." }
@@ -87,7 +87,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "How long the conditions must stay true. The engine evaluates on each new mission-state sample; the hold is met when the conditions were true on every sample from a first sample at t0 through one that arrives at or after t0 + hold_ms. 0 means one sample. TSS sends a sample about every 1.2 s, so 2000 takes three samples."
+          "description": "How long the conditions must stay true. The engine evaluates the step on each update of a mission-state group its conditions read; the hold is met when the conditions were true on every evaluation from a first one at t0 through one at or after t0 + hold_ms (contract section 5). 0 means one evaluation."
         },
         "manual_override": {
           "type": "boolean",

@@ -44,7 +44,7 @@ namespace Suits.Core.Tss
         /// <summary>
         /// Whether the DCU battery byte is believed. False by default, because the current TSS
         /// sends 0 for it whatever the switch says, and reading that 0 as LOCAL would pass a
-        /// "BATT – LOCAL" step falsely.
+        /// "BATT - LOCAL" step falsely.
         /// </summary>
         public bool BatteryByteTrusted { get; }
 

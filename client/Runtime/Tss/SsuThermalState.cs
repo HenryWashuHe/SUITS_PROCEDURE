@@ -6,13 +6,13 @@ namespace Suits.Core.Tss
     /// </summary>
     public enum SsuThermalState : byte
     {
-        /// <summary>Below 15 °C.</summary>
+        /// <summary>Below 15 degrees Celsius.</summary>
         Nominal = 0,
 
-        /// <summary>15 °C to 35 °C.</summary>
+        /// <summary>15 degrees Celsius to 35 degrees Celsius.</summary>
         Warning = 1,
 
-        /// <summary>35 °C and above.</summary>
+        /// <summary>35 degrees Celsius and above.</summary>
         Critical = 2,
 
         /// <summary>TSS sent 255 or a value this code does not know. Treat as "cannot tell".</summary>

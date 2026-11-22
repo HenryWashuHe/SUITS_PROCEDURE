@@ -14,14 +14,27 @@ namespace Suits.Core.Tss
     /// <see cref="Tick"/>, on that thread.
     /// </para>
     /// <para>
-    /// Time: the link has no clock. Every time comes from the argument of <see cref="Tick"/>,
-    /// which must never go backwards, and a datagram counts as received at the Tick that
-    /// processes it. Call Tick every frame.
+    /// Time: the link has no clock. Every time comes from the argument of <see cref="Tick"/>.
+    /// Use a clock that only counts up and keeps counting while the app is paused or
+    /// suspended (a Stopwatch started at app start), not wall-clock time. A datagram is
+    /// processed by the first Tick after it arrived, so the link only knows that it arrived
+    /// between the previous Tick and that one. It counts the datagram as received at the
+    /// previous Tick, the oldest it can be: after a long gap between Ticks (scene load, app
+    /// suspended) the backlog is old data, not fresh data. Call Tick every frame.
     /// </para>
     /// </summary>
     public sealed class TssLink : IDisposable
     {
+        /// <summary>
+        /// The smallest allowed <see cref="ResubscribeInterval"/>: 1 s. TSS handles a limited
+        /// number of datagrams per pass of about 1.2 s and rewrites a file for every
+        /// Subscribe, so a faster repeat would slow it down for every team.
+        /// </summary>
+        public static readonly TimeSpan MinResubscribeInterval = TimeSpan.FromSeconds(1);
+
         private const int MaxQueuedDatagrams = 256;
+        private const int UnsubscribeRetries = 2;
+        private const int AnswerTimeoutIntervals = 3;
 
         private readonly ITssTransport _transport;
         private readonly Func<uint> _unixTime;
@@ -29,9 +42,24 @@ namespace Suits.Core.Tss
         private readonly Queue<byte[]> _queue = new Queue<byte[]>();
         private long _queueOverflows;
 
-        private bool _subscribedOnce;
-        private TimeSpan _lastSubscribeAt;
-        private TimeSpan _lastTelemetryAt;
+        private TimeSpan _resubscribeInterval = TimeSpan.FromSeconds(3);
+        private TimeSpan _staleAfter = TimeSpan.FromSeconds(4);
+        private bool _disposed;
+        private bool _ticked;
+
+        // Times on the Tick clock. Null means "none on this clock": never happened, or the
+        // clock restarted since.
+        private TimeSpan? _lastSubscribeAt;
+        private TimeSpan? _lastPacketAt;
+        private TimeSpan? _lastSwitchTelemetryAt;
+
+        // What the link knows about TSS. State is always derived from these facts and the
+        // times above, never from the order in which packets arrived.
+        private AckResult? _lastAck;
+        private bool _telemetrySeen;
+
+        private int _unsubscribeRetriesLeft;
+        private bool _poiTelemetrySinceUnsubscribe;
 
         /// <summary>
         /// Creates a link and starts listening to the transport. Nothing is sent until the
@@ -52,8 +80,6 @@ namespace Suits.Core.Tss
             }
             _transport = transport;
             _unixTime = unixTime;
-            ResubscribeInterval = TimeSpan.FromSeconds(3);
-            StaleAfter = TimeSpan.FromSeconds(4);
             State = LinkState.Unregistered;
             _transport.Received += OnDatagram;
         }
@@ -61,16 +87,27 @@ namespace Suits.Core.Tss
         /// <summary>Raised when <see cref="State"/> changes, with the new state.</summary>
         public event Action<LinkState> StateChanged;
 
+        /// <summary>Raised when <see cref="IsAnswering"/> changes, with the new value.</summary>
+        public event Action<bool> AnsweringChanged;
+
         /// <summary>Raised for every valid UIA telemetry packet, about every 1.2 s while streaming.</summary>
         public event Action<UiaRaw> UiaReceived;
 
         /// <summary>Raised for every valid DCU telemetry packet, about every 1.2 s while streaming.</summary>
         public event Action<DcuRaw> DcuReceived;
 
-        /// <summary>Raised for every valid SSU telemetry packet while the SSU is the subscribed POI device.</summary>
+        /// <summary>
+        /// Raised for every valid SSU telemetry packet. TSS sends them while the SSU is the
+        /// POI device of the group, whichever device of the group subscribed to it, so they
+        /// can arrive while <see cref="PoiDevice"/> is null.
+        /// </summary>
         public event Action<SsuTelemetry> SsuReceived;
 
-        /// <summary>Raised for every valid SPM telemetry packet while the SPM is the subscribed POI device.</summary>
+        /// <summary>
+        /// Raised for every valid SPM telemetry packet. TSS sends them while the SPM is the
+        /// POI device of the group, whichever device of the group subscribed to it, so they
+        /// can arrive while <see cref="PoiDevice"/> is null.
+        /// </summary>
         public event Action<SpmTelemetry> SpmReceived;
 
         /// <summary>
@@ -78,25 +115,71 @@ namespace Suits.Core.Tss
         /// Repeating is harmless, and it is the only way to recover after TSS restarts or
         /// staff clear the subscriptions, because TSS then forgets them silently.
         /// </summary>
-        public TimeSpan ResubscribeInterval { get; set; }
+        /// <exception cref="ArgumentOutOfRangeException">The value is less than <see cref="MinResubscribeInterval"/>.</exception>
+        public TimeSpan ResubscribeInterval
+        {
+            get
+            {
+                return _resubscribeInterval;
+            }
+            set
+            {
+                if (value < MinResubscribeInterval)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "The interval must be at least 1 second.");
+                }
+                _resubscribeInterval = value;
+            }
+        }
 
         /// <summary>
-        /// How long after the last telemetry packet the link still counts as
+        /// How long after the last UIA or DCU telemetry packet the link still counts as
         /// <see cref="LinkState.Streaming"/>. Default 4 s; TSS sends about every 1.2 s.
         /// </summary>
-        public TimeSpan StaleAfter { get; set; }
+        /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
+        public TimeSpan StaleAfter
+        {
+            get
+            {
+                return _staleAfter;
+            }
+            set
+            {
+                if (value <= TimeSpan.Zero)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), "The limit must be greater than zero.");
+                }
+                _staleAfter = value;
+            }
+        }
 
-        /// <summary>The current link state.</summary>
+        /// <summary>
+        /// The current link state. Where two states apply, Streaming wins over Unassigned,
+        /// and Unassigned over Subscribed.
+        /// </summary>
         public LinkState State { get; private set; }
+
+        /// <summary>
+        /// True while TSS replies: a valid Ack or telemetry packet arrived within three times
+        /// <see cref="ResubscribeInterval"/> (9 s by default). TSS acks every Subscribe, so
+        /// false means that TSS cannot be reached, whatever <see cref="State"/> says.
+        /// False until the first valid packet. Updated by <see cref="Tick"/>.
+        /// </summary>
+        public bool IsAnswering { get; private set; }
 
         /// <summary>The payload device this link keeps subscribed, or null for none.</summary>
         public TssDevice? PoiDevice { get; private set; }
 
-        /// <summary>
-        /// The time given to the most recent <see cref="Tick"/>. Inside an event handler it
-        /// is the receive time of the packet being reported.
-        /// </summary>
+        /// <summary>The time given to the most recent <see cref="Tick"/>.</summary>
         public TimeSpan Now { get; private set; }
+
+        /// <summary>
+        /// The time between the previous <see cref="Tick"/> and the most recent one. A packet
+        /// reported during this Tick arrived at most this long before <see cref="Now"/>, and
+        /// the link counts it as that old. About one frame in normal running. Zero in the
+        /// first Tick and in a Tick whose time is earlier than the one before.
+        /// </summary>
+        public TimeSpan ReceiveWindow { get; private set; }
 
         /// <summary>Number of datagrams accepted: a valid Ack, or valid telemetry of a known device with the right size.</summary>
         public long PacketsReceived { get; private set; }
@@ -135,30 +218,46 @@ namespace Suits.Core.Tss
 
         /// <summary>
         /// Advances the link: processes queued datagrams in arrival order and raises their
-        /// events, drops from Streaming to Subscribed when telemetry has stopped, and sends
-        /// the Subscribe requests when they are due (always on the first call).
+        /// events, works out <see cref="State"/> and <see cref="IsAnswering"/>, and sends the
+        /// Subscribe requests when they are due (always on the first call).
         /// If an event handler throws, the exception leaves Tick; datagrams not yet processed
         /// stay queued for the next call.
+        /// If <paramref name="now"/> is earlier than in the previous call, the link takes it
+        /// as a restarted clock: it forgets when it last heard from TSS, so the link is not
+        /// Streaming and not answering until new packets arrive, and it subscribes again at once.
+        /// After <see cref="Dispose"/> the call does nothing.
         /// </summary>
-        /// <param name="now">Current time on any steady clock, for example time since app start.</param>
+        /// <param name="now">
+        /// Current time on a clock that only counts up, also while the app is paused or
+        /// suspended: for example a Stopwatch started at app start.
+        /// </param>
         public void Tick(TimeSpan now)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            bool clockRestarted = _ticked && now < Now;
+            if (clockRestarted)
+            {
+                _lastSubscribeAt = null;
+                _lastPacketAt = null;
+                _lastSwitchTelemetryAt = null;
+            }
+            ReceiveWindow = _ticked && !clockRestarted ? now - Now : TimeSpan.Zero;
             Now = now;
+            _ticked = true;
 
             byte[] datagram;
             while (TryDequeue(out datagram))
             {
                 Process(datagram);
             }
+            UpdateState();
 
-            if (State == LinkState.Streaming && now - _lastTelemetryAt > StaleAfter)
+            if (!_lastSubscribeAt.HasValue || now - _lastSubscribeAt.Value >= ResubscribeInterval)
             {
-                SetState(LinkState.Subscribed);
-            }
-
-            if (!_subscribedOnce || now - _lastSubscribeAt >= ResubscribeInterval)
-            {
-                _subscribedOnce = true;
                 _lastSubscribeAt = now;
                 SendSubscriptions();
             }
@@ -166,10 +265,14 @@ namespace Suits.Core.Tss
 
         /// <summary>
         /// Chooses the payload device to follow and tells TSS at once: Subscribe for a device,
-        /// Unsubscribe for null. A device is then re-subscribed with DCU and UIA; Unsubscribe
-        /// is sent once only. Call it on arrival at a station and with null on leaving.
-        /// TSS keeps one POI slot per group, so this also changes what every other device in
-        /// the group receives.
+        /// Unsubscribe for null. A device is then re-subscribed with DCU and UIA.
+        /// Unsubscribe is sent again with the next re-subscribe, at most two more times, only
+        /// if payload telemetry still arrived after the previous Unsubscribe (the datagram
+        /// may have been lost). It then stops, because TSS keeps one POI slot per group and
+        /// another device of the group may want the stream: payload events can continue while
+        /// <see cref="PoiDevice"/> is null. For the same reason this call changes what every
+        /// other device in the group receives. Call it on arrival at a station and with null
+        /// on leaving. After <see cref="Dispose"/> the call does nothing.
         /// </summary>
         /// <param name="device">Spm, Ssu, Cts or Xrf; or null to unsubscribe.</param>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="device"/> is not a payload device.</exception>
@@ -179,22 +282,32 @@ namespace Suits.Core.Tss
             {
                 throw new ArgumentOutOfRangeException(nameof(device), "Only SPM, SSU, CTS and XRF are payload devices.");
             }
+            if (_disposed)
+            {
+                return;
+            }
             PoiDevice = device;
             if (device.HasValue)
             {
+                _unsubscribeRetriesLeft = 0;
                 _transport.Send(TssRequests.BuildSubscribe(device.Value, _unixTime()));
             }
             else
             {
+                _unsubscribeRetriesLeft = UnsubscribeRetries;
+                _poiTelemetrySinceUnsubscribe = false;
                 _transport.Send(TssRequests.BuildUnsubscribe(_unixTime()));
             }
         }
 
         /// <summary>
-        /// Stops listening to the transport. The transport itself is left open.
+        /// Stops the link: it no longer listens to the transport, and <see cref="Tick"/> and
+        /// <see cref="SetPoiDevice"/> do nothing from now on, so nothing more is sent.
+        /// The transport itself is left open.
         /// </summary>
         public void Dispose()
         {
+            _disposed = true;
             _transport.Received -= OnDatagram;
         }
 
@@ -211,6 +324,12 @@ namespace Suits.Core.Tss
             if (PoiDevice.HasValue)
             {
                 _transport.Send(TssRequests.BuildSubscribe(PoiDevice.Value, unixTime));
+            }
+            else if (_unsubscribeRetriesLeft > 0 && _poiTelemetrySinceUnsubscribe)
+            {
+                _unsubscribeRetriesLeft--;
+                _poiTelemetrySinceUnsubscribe = false;
+                _transport.Send(TssRequests.BuildUnsubscribe(unixTime));
             }
         }
 
@@ -266,28 +385,31 @@ namespace Suits.Core.Tss
             switch (packet.Data[0])
             {
                 case (byte)AckResult.Ok:
-                    PacketsReceived++;
-                    if (State != LinkState.Streaming)
-                    {
-                        SetState(LinkState.Subscribed);
-                    }
-                    return true;
+                    _lastAck = AckResult.Ok;
+                    break;
                 case (byte)AckResult.NotAssigned:
-                    PacketsReceived++;
-                    SetState(LinkState.Unassigned);
-                    return true;
+                    _lastAck = AckResult.NotAssigned;
+                    break;
                 case (byte)AckResult.BadSubscribe:
                     // TSS rejected one request but the device is assigned. No request this
-                    // class builds can cause it, so it says nothing new about the link.
-                    PacketsReceived++;
-                    return true;
+                    // class builds can cause it, so it only shows that TSS is answering.
+                    break;
                 default:
                     return false;
             }
+            AcceptPacket();
+            UpdateState();
+            return true;
         }
 
         private bool HandleTelemetry(TssPacket packet)
         {
+            if (IsPoiDevice((TssDevice)packet.DeviceId))
+            {
+                // Counted before the size check: payload telemetry of any shape shows that
+                // the group's POI stream is still on.
+                _poiTelemetrySinceUnsubscribe = true;
+            }
             switch (packet.DeviceId)
             {
                 case (ushort)TssDevice.Uia:
@@ -296,7 +418,7 @@ namespace Suits.Core.Tss
                     {
                         return false;
                     }
-                    AcceptTelemetry();
+                    AcceptTelemetry(true);
                     Raise(UiaReceived, uia);
                     return true;
                 case (ushort)TssDevice.Dcu:
@@ -305,7 +427,7 @@ namespace Suits.Core.Tss
                     {
                         return false;
                     }
-                    AcceptTelemetry();
+                    AcceptTelemetry(true);
                     Raise(DcuReceived, dcu);
                     return true;
                 case (ushort)TssDevice.Ssu:
@@ -314,7 +436,7 @@ namespace Suits.Core.Tss
                     {
                         return false;
                     }
-                    AcceptTelemetry();
+                    AcceptTelemetry(false);
                     Raise(SsuReceived, ssu);
                     return true;
                 case (ushort)TssDevice.Spm:
@@ -323,7 +445,7 @@ namespace Suits.Core.Tss
                     {
                         return false;
                     }
-                    AcceptTelemetry();
+                    AcceptTelemetry(false);
                     Raise(SpmReceived, spm);
                     return true;
                 default:
@@ -331,24 +453,58 @@ namespace Suits.Core.Tss
             }
         }
 
-        private void AcceptTelemetry()
+        private void AcceptPacket()
         {
             PacketsReceived++;
-            _lastTelemetryAt = Now;
-            SetState(LinkState.Streaming);
+            _lastPacketAt = Now - ReceiveWindow;
         }
 
-        private void SetState(LinkState state)
+        private void AcceptTelemetry(bool switches)
         {
-            if (State == state)
+            AcceptPacket();
+            _telemetrySeen = true;
+            if (switches)
             {
-                return;
+                // Only UIA and DCU telemetry keep the link Streaming: a link that receives
+                // payload telemetry alone has no switch data.
+                _lastSwitchTelemetryAt = _lastPacketAt;
             }
-            State = state;
-            Action<LinkState> handler = StateChanged;
-            if (handler != null)
+            UpdateState();
+        }
+
+        private void UpdateState()
+        {
+            LinkState state;
+            if (_lastSwitchTelemetryAt.HasValue && Now - _lastSwitchTelemetryAt.Value <= StaleAfter)
             {
-                handler(state);
+                state = LinkState.Streaming;
+            }
+            else if (_lastAck == AckResult.NotAssigned)
+            {
+                state = LinkState.Unassigned;
+            }
+            else if (_lastAck == AckResult.Ok || _telemetrySeen)
+            {
+                state = LinkState.Subscribed;
+            }
+            else
+            {
+                state = LinkState.Unregistered;
+            }
+            if (state != State)
+            {
+                State = state;
+                Raise(StateChanged, state);
+            }
+
+            // Silence of up to three intervals still counts as answering. Divided rather than
+            // multiplied, so that a very long interval cannot overflow.
+            bool answering = _lastPacketAt.HasValue
+                && (Now - _lastPacketAt.Value).Ticks / AnswerTimeoutIntervals <= ResubscribeInterval.Ticks;
+            if (answering != IsAnswering)
+            {
+                IsAnswering = answering;
+                Raise(AnsweringChanged, answering);
             }
         }
 

@@ -110,8 +110,11 @@ Each byte is the raw value TSS holds: 0 or 1, never inverted. (`src/data.c:1383-
 Four things to handle in the adapter:
 
 - **Battery.** Byte 0 is always 0 whatever the switch says (measured). Never read 0 as `LOCAL`: that would pass "BATT – LOCAL" falsely.
-- **Polarity of OXY, FAN and CO2.** NASA's sources disagree. The README's peripheral table and the TSS web UI say 0 is PRI. The README's packet table and TSS's simulation code, which never runs in this build, say 1 is PRI. The table above follows the web UI, which is what a developer sees when flipping switches in testing. Keep the mapping in one table in the adapter so it can be flipped in one place.
-- **CO2 naming.** TSS labels this switch PRI/SEC everywhere (the web page and both README tables), and so does the photographed DCU. Only NASA's mission description and sample procedure say A/B ("Verify CO2 – A"), and our normalized name follows that wording. That A means PRI is our assumption, and it is one of the questions for NASA. One thing supports it: the web page labels `scrubber_a_co2_storage` "Scrubber Primary".
+- **Polarity of OXY, FAN and CO2.** NASA's sources disagree. The README's peripheral table and the TSS web UI say 0 is PRI. The README's packet table and the simulation functions that connect switches to telemetry, which never run in this build (section 4), say 1 is PRI. The table above follows the web UI, which is what a developer sees when flipping switches in testing. Keep the mapping in one table in the adapter so it can be flipped in one place.
+- **CO2 naming.** NASA's sources use two sets of names, and that A means PRI is our assumption. It is one of the questions for NASA.
+  - PRI/SEC: the switch labels on the TSS web page, in both README tables and on the photographed DCU.
+  - A/B: the README's DCU paragraph ("scrubber A", "scrubber B"), the telemetry keys `scrubber_a_co2_storage` and `scrubber_b_co2_storage`, and NASA's mission description and sample procedure ("Verify CO2 – A"). Our normalized name follows the procedure wording.
+  - One thing supports the assumption: the web page labels `scrubber_a_co2_storage` "Scrubber Primary".
 - **Values may arrive as numbers.** A switch written over HTTP as `1` is stored as the number 1, not `true`. A JSON reader must accept either for a flag.
 
 ## 4. Suit telemetry and the simulation
@@ -146,13 +149,13 @@ The thresholds for "nearing" are ours to choose. The document's last section, Ha
 | `oxy_consumption`, `co2_production` | psi/min | 0.05 | 0.15 |
 | `eva_elapsed_time` | simulation ticks | | |
 
-What the current build does (all measured):
+What the current build does (measured, unless a bullet says calculated):
 
 - **The simulation ignores every UIA and DCU switch.** The functions that connect switches to telemetry return immediately because of an inverted check (`src/data.c:354, 372, 424, 510, 716, 735, 810, 864, 919`). Venting, tank fill, suit pressurization, fan and scrubber switching, and error effects never run.
 - **The egress wait steps cannot complete.** "Tanks < 10 psi" and "suit pressure = 4" never become true. Rehearsing egress needs our own mock.
 - **Tank pressure is storage × 30**, so it cannot exceed 3000 psi, and "> 3000 psi" can never pass. The 2025-26 procedure used "> 2950 psi". In this build the tanks only drain: about 2999.6 psi at start, then falling.
 - **Values are placeholders until the EVA is started.** Before start and after reset, tank pressures, heart rate and suit pressures read 0. Do not raise alerts until `status.started` is true, and do not let a wait step pass on these zeros: the procedure file adds an `eva.started` condition to every wait step.
-- **Several values sit outside NASA's ranges in this build.** Permanently: `coolant_storage` 0, `suit_pressure_oxy` 0, `suit_pressure_total` 0 to 0.1. Later in a run, by the configured rates: both scrubbers fill together and pass 60 % about 9 minutes after start, then run on to 100 %; both batteries drain together and fall below 20 % after about 32 minutes. Both fans read 30000 rpm at once, where NASA's document says only one runs at a time. Heart rate swings between about 145 and 161.
+- **Several values sit outside NASA's ranges in this build.** Permanently: `coolant_storage` 0, `suit_pressure_oxy` 0, `suit_pressure_total` 0 to 0.1. During a long run the scrubbers and the batteries leave their ranges too: both scrubbers fill together past their 60 % maximum, and both batteries drain together below their 20 % minimum (calculated from the configured rates, not run that long). Both fans read 30000 rpm at once, where NASA's document says only one runs at a time. Heart rate swings between about 145 and 161.
 - **`eva_elapsed_time` counts simulation ticks**, about one per 1.2 s. Keep our own clock.
 - **Error flags** (`error.fan_error` and the others) change only when someone ticks them in the web UI. They do not alter telemetry.
 
@@ -270,7 +273,7 @@ The rock composition lives in the `spec` section of `EVA.json` (name, type, id, 
 - The 2025-26 Test Week procedure (32 egress steps) differed from that sample: a 4-step coolant fill, "> 2950 psi" instead of "> 3000 psi", an extra "DCU: BATT - PRI" step, "CO2 - PRI" instead of "Verify CO2 – A", no COMMS step, and two closing steps (announce completion, begin navigation). Expect the real 2026-27 procedure to differ from the sample in similar ways.
 - The 2025-26 procedure also has a 12-step ingress. FY27 prints no ingress procedure, but says the EV "will conduct final procedures with the UIA" at the lander, so one is coming.
 - The 2025-26 procedure has CAPCOM reset all UIA switches to the down position and all DCU switches to the back position before the run. `procedures/egress.json` takes its `initial` values from that.
-- **The physical DCU in NASA's photos does not match TSS.** It has two BATT switches (UMB/LOCAL and PRI/SEC), labels CO2 as PRI/SEC, and has no COMM switch. TSS, its web page and the FY27 text have one BATT switch and a COMM A/B switch. On CO2 the sources split differently: the FY27 text says A/B, while the TSS web page, the TSS README and the photographed DCU all say PRI/SEC. Draw the DCU mirror from a layout file, not from a fixed picture.
+- **The physical DCU in NASA's photos does not match TSS.** It has two BATT switches (UMB/LOCAL and PRI/SEC), labels CO2 as PRI/SEC, and has no COMM switch. TSS, its web page and the FY27 text have one BATT switch and a COMM A/B switch. On CO2 the sources split differently: the FY27 text says A/B, while the TSS web page, the TSS README's tables and the photographed DCU all say PRI/SEC. Draw the DCU mirror from a layout file, not from a fixed picture.
 - All UIA toggles are up for OPEN or ON. The UIA has ten toggles; TSS models the six for EV-1.
 - Coordinates are a local grid in metres (`imu.posx`, `imu.posy`): on the Rock Yard map X increases to the right and Y increases upward. No origin, north reference or heading convention is stated.
 - The web page's START button is disabled while the EVA is not started, which looks like a bug. Starting by `POST /` with `eva.status.started=true` works.

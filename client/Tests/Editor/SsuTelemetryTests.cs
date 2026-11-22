@@ -91,8 +91,10 @@ namespace Suits.Core.Tests
             Assert.That(ssu.Keepout, Is.EqualTo(SsuKeepout.Inactive));
         }
 
+        [TestCase(0, SsuStatus.Off)]
         [TestCase(1, SsuStatus.Booting)]
         [TestCase(2, SsuStatus.Ready)]
+        [TestCase(3, SsuStatus.Complete)]
         public void TryParse_ReadsStatusTable(int value, SsuStatus expected)
         {
             Assert.That(ParseWithByte(1, value).Status, Is.EqualTo(expected));
@@ -128,6 +130,13 @@ namespace Suits.Core.Tests
             Assert.That(ParseWithByte(20, value).Broadband.Thermal, Is.EqualTo(expected));
         }
 
+        [TestCase(0, SsuMode.ShortPeriod)]
+        [TestCase(1, SsuMode.Broadband)]
+        public void TryParse_ReadsModeTable(int value, SsuMode expected)
+        {
+            Assert.That(ParseWithByte(2, value).Mode, Is.EqualTo(expected));
+        }
+
         [TestCase(0, SsuKeepout.Inactive)]
         [TestCase(1, SsuKeepout.Arming)]
         [TestCase(2, SsuKeepout.Active)]
@@ -155,7 +164,7 @@ namespace Suits.Core.Tests
         [Test]
         public void TryParse_FirstValueAboveEachTable_IsUnknown()
         {
-            Assert.That(ParseWithByte(1, 3).Status, Is.EqualTo(SsuStatus.Unknown));
+            Assert.That(ParseWithByte(1, 4).Status, Is.EqualTo(SsuStatus.Unknown));
             Assert.That(ParseWithByte(2, 2).Mode, Is.EqualTo(SsuMode.Unknown));
             Assert.That(ParseWithByte(3, 3).ShortPeriod.Sensor, Is.EqualTo(SsuSensorState.Unknown));
             Assert.That(ParseWithByte(4, 6).ShortPeriod.State, Is.EqualTo(SsuDrillState.Unknown));

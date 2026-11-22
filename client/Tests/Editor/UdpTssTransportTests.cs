@@ -84,11 +84,12 @@ namespace Suits.Core.Tests
             ManualResetEventSlim arrived = new ManualResetEventSlim(false);
             _transport.Received += (buffer, length) =>
             {
+                // Count first: the test thread reads the count as soon as the event is set.
+                Interlocked.Increment(ref count);
                 if (buffer[0] == 2)
                 {
                     arrived.Set();
                 }
-                Interlocked.Increment(ref count);
             };
             IPEndPoint client = SendAndGetClientAddress(new byte[] { 1 });
 
@@ -121,6 +122,93 @@ namespace Suits.Core.Tests
 
             Assert.That(second.Wait(TimeoutMs), Is.True, "the loop stopped after the handler threw");
             Assert.That(_transport.ReceiveErrors, Is.EqualTo(1));
+        }
+
+        /// <summary>
+        /// TSS is down, then comes up. On Windows (and so on the headset) a send to a closed
+        /// port makes the next receive fail with "connection reset"; the receive loop must
+        /// survive that. Linux reports no error here, so there the test only shows that
+        /// a late TSS is heard.
+        /// </summary>
+        [Test]
+        public void Received_StillWorksWhenTssStartsAfterSendsToAClosedPort()
+        {
+            int port;
+            using (UdpClient probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            {
+                port = ((IPEndPoint)probe.Client.LocalEndPoint).Port;
+            }
+            ManualResetEventSlim arrived = new ManualResetEventSlim(false);
+            using (UdpTssTransport transport = new UdpTssTransport("127.0.0.1", port))
+            {
+                transport.Received += (buffer, length) => arrived.Set();
+                for (int i = 0; i < 5; i++)
+                {
+                    transport.Send(new byte[] { 1 });
+                }
+
+                using (UdpClient lateTss = new UdpClient(new IPEndPoint(IPAddress.Loopback, port)))
+                {
+                    lateTss.Client.ReceiveTimeout = TimeoutMs;
+                    transport.Send(new byte[] { 2 });
+                    IPEndPoint client = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] request;
+                    do
+                    {
+                        request = lateTss.Receive(ref client);
+                    }
+                    while (request[0] != 2);
+                    lateTss.Send(new byte[] { 3 }, 1, client);
+
+                    Assert.That(arrived.Wait(TimeoutMs), Is.True, "the receive loop did not survive TSS being down");
+                }
+            }
+        }
+
+        [Test]
+        public void Dispose_ReturnsWhileAHandlerIsStillRunning_AndNoLaterDatagramIsDelivered()
+        {
+            ManualResetEventSlim inHandler = new ManualResetEventSlim(false);
+            ManualResetEventSlim release = new ManualResetEventSlim(false);
+            ManualResetEventSlim firstDone = new ManualResetEventSlim(false);
+            ManualResetEventSlim second = new ManualResetEventSlim(false);
+            _transport.Received += (buffer, length) =>
+            {
+                if (buffer[0] == 2)
+                {
+                    second.Set();
+                    return;
+                }
+                inHandler.Set();
+                release.Wait(TimeoutMs);
+                firstDone.Set();
+            };
+            IPEndPoint client = SendAndGetClientAddress(new byte[] { 1 });
+            _fakeTss.Send(new byte[] { 1 }, 1, client);
+            Assert.That(inHandler.Wait(TimeoutMs), Is.True, "no datagram arrived");
+            _fakeTss.Send(new byte[] { 2 }, 1, client);
+
+            // Dispose waits at most one second for the receive thread, then closes the socket.
+            _transport.Dispose();
+            release.Set();
+
+            Assert.That(firstDone.Wait(TimeoutMs), Is.True);
+            Assert.That(second.Wait(300), Is.False, "a datagram was delivered after Dispose");
+        }
+
+        [Test]
+        public void Dispose_NoHandlerRunsAfterItReturns()
+        {
+            int count = 0;
+            _transport.Received += (buffer, length) => Interlocked.Increment(ref count);
+            IPEndPoint client = SendAndGetClientAddress(new byte[] { 1 });
+
+            // With no handler running, Dispose returns only after the receive thread ended.
+            _transport.Dispose();
+            _fakeTss.Send(new byte[] { 2 }, 1, client);
+            _fakeTss.Send(new byte[] { 2 }, 1, client);
+
+            Assert.That(Volatile.Read(ref count), Is.EqualTo(0));
         }
 
         [Test]

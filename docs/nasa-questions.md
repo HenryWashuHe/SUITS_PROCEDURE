@@ -26,7 +26,10 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 4. Will procedures come from TSS during the run?
 
-- **What we found.** The mission description has the EV "Retrieve PLCD procedures", "Retrieve physical sample marker deployment (PSMD) procedures" and "Retrieve PLCT procedures" at each POI, and says "Procedures and documents will be provided after team selection." Last year's procedure document said of the LTV repair procedures: "Actual procedures will be sourced from the TSS during Test Week." This TSS build holds no procedure data and has no request that returns any.
+- **What we found.**
+  - The mission description has the EV "Retrieve PLCD procedures", "Retrieve physical sample marker deployment (PSMD) procedures" and "Retrieve PLCT procedures" at each POI, and says "Procedures and documents will be provided after team selection."
+  - Last year's procedure document said of the LTV repair procedures: "Actual procedures will be sourced from the TSS during Test Week."
+  - This TSS build holds no procedure data and has no request that returns any.
 - **Question.** In 2027, will procedures be delivered by TSS during the run, or published in advance for teams to build into their app? If by TSS: through which interface, in what format, and can they change between sessions?
 - **Why it matters.** It decides whether the procedure format is ours to define, and whether the app can ship with the procedures inside it.
 
@@ -38,7 +41,10 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 6. Which way round are DCU OXY, FAN and CO2?
 
-- **What we found.** The README's peripheral table says false = PRI and true = SEC for OXYGEN, FAN and CO2, and the TSS web page labels the switches the same way. The README's telemetry table says 0 = SEC and 1 = PRI, and the TSS simulation code treats true as primary. TSS calls the two CO2 positions PRI and SEC everywhere; the mission description and the sample procedure call them A and B.
+- **What we found.**
+  - The README's peripheral table says false = PRI and true = SEC for OXYGEN, FAN and CO2, and the TSS web page labels the switches the same way.
+  - The README's telemetry table says 0 = SEC and 1 = PRI, and the TSS simulation code treats true as primary.
+  - The TSS web page and both README tables label the two CO2 positions PRI and SEC. The README's DCU paragraph and the telemetry keys speak of scrubber A and scrubber B, and the mission description and the sample procedure call the positions A and B. We assume A is PRI.
 - **Question.** For each of OXY, FAN and CO2, what does the physical DCU report in each position? Is "CO2 – A" in the procedure the same as the primary scrubber?
 - **Why it matters.** Six of the 26 egress steps check one of these three switches.
 
@@ -46,7 +52,7 @@ Everything under "What we found" comes from three sources: reading and running t
 
 - **What we found.**
   - The DCU in `documents/peripherals/dcu_top_new.jpg` has two BATT switches (UMB/LOCAL and PRI/SEC), a CO2 switch labelled PRI/SEC, and no COMM switch.
-  - TSS and its web page have one BATT switch (LOCAL/UMB) and a COMM A/B switch, as the mission description does. For CO2 the mission description says A/B, while the TSS web page, the README and the photographed DCU all say PRI/SEC.
+  - TSS and its web page have one BATT switch (LOCAL/UMB) and a COMM A/B switch, as the mission description does. For CO2 the mission description says A/B, while the TSS web page, the README's tables and the photographed DCU all say PRI/SEC.
   - The 2025-26 Test Week procedure has "BATT - PRI" and "CO2 - PRI" steps, which match the photo. The FY27 sample procedure has "Verify COMMS – A" and "Verify CO2 – A", which match the mission description's switch list. That sample is unchanged from the 2025-26 mission description, and last year's Test Week procedure did not follow it.
   - The ranges document tells the crew to switch "from primary to secondary battery on the DCU". The TSS command table for the physical DCU has two battery commands (`dcu.batt.lu`, `dcu.batt.ps`) and none for COMM.
 - **Question.** Which set of six switches will the Test Week DCU have, and what will TSS report for each?
@@ -54,7 +60,11 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 8. "BOTH DCU", two crews and one UIA
 
-- **What we found.** The sample procedure gives the actor of nine egress steps as "BOTH DCU" and of one as "DCU". The scenario "begins with two EV crews egressing", while each team deploys its solution "for one EVA crew member". The UIA in `documents/peripherals/uia.jpeg` has an EV-1 and an EV-2 set of switches. TSS gives each team one set of six UIA values and has two peripheral groups, A and B.
+- **What we found.**
+  - The sample procedure gives the actor of nine egress steps as "BOTH DCU" and of one as "DCU".
+  - The scenario "begins with two EV crews egressing", while each team deploys its solution "for one EVA crew member".
+  - The UIA in `documents/peripherals/uia.jpeg` has an EV-1 and an EV-2 set of switches.
+  - TSS gives each team one set of six UIA values and has two peripheral groups, A and B.
 - **Question.** What does "BOTH DCU" mean for a team with one crew member? Will two teams use one UIA at the same time, one of them on the EV-2 side? If so, will the procedure text and the TSS values for that team refer to EV-2 and EMU-2?
 - **Why it matters.** The step text ("EV-1", "EMU-1"), the switch we highlight on the UIA and the DCU copy on our display all depend on the answer.
 
@@ -62,18 +72,28 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 9. The suit simulation does not respond to switches
 
-- **What we found.** Flipping UIA or DCU switches changes no telemetry value. The functions that link switches to the simulation return early (`src/data.c`, lines 354 to 919, the check `if (!backend || backend->sim_engine)`). Tank venting, tank fill and suit pressurization never happen, so the "Wait until" steps in the egress procedure can never complete. The simulation also reads keys that do not exist in `EVA.json` (`uia.eva1_power`, `dcu.batt.lu`).
+- **What we found.**
+  - Flipping UIA or DCU switches changes no telemetry value. The functions that link switches to the simulation return early (`src/data.c`, lines 354 to 919, the check `if (!backend || backend->sim_engine)`).
+  - Tank venting, tank fill and suit pressurization never happen, so the "Wait until" steps in the egress procedure can never complete.
+  - The simulation also reads keys that do not exist in `EVA.json` (`uia.eva1_power`, `dcu.batt.lu`).
 - **Question.** Is this known, and when will a build with working switch-driven telemetry be available?
 
 ### 10. Physical UIA and DCU switches do not reach TSS
 
-- **What we found.** The command table for the physical UIA and DCU (`src/data.h`) writes `uia.eva1_power`, `uia.eva1_oxy`, `uia.eva1_water_supply`, `uia.eva1_water_waste`, `dcu.batt.lu` and `dcu.batt.ps`. None of these keys exist in `EVA.json`, and the table has no command for COMM. On port 14141 the switch commands (2001 to 2016) are answered with status 0 and change nothing; they are accepted only on the per-team ports. So in this build a physical BATT or COMM switch, or any of the four EV-1 switches on the UIA (EMU PWR, OXYGEN, WATER SUPPLY, WATER WASTE), cannot change what teams read. The firmware of the devices is not in the repository.
+- **What we found.**
+  - The command table for the physical UIA and DCU (`src/data.h`) writes `uia.eva1_power`, `uia.eva1_oxy`, `uia.eva1_water_supply`, `uia.eva1_water_waste`, `dcu.batt.lu` and `dcu.batt.ps`. None of these keys exist in `EVA.json`, and the table has no command for COMM.
+  - On port 14141 the switch commands (2001 to 2016) are answered with status 0 and change nothing; they are accepted only on the per-team ports.
+  - So in this build a physical BATT or COMM switch, or any of the four EV-1 switches on the UIA (EMU PWR, OXYGEN, WATER SUPPLY, WATER WASTE), cannot change what teams read.
+  - The firmware of the devices is not in the repository.
 - **Question.** How will the physical UIA and DCU send their switch positions at Test Week? Will that build accept all six UIA values and all six DCU values?
 - **Why it matters.** Until then we can test only by setting values on the TSS web page.
 
 ### 11. Egress thresholds
 
-- **What we found.** The sample procedure in the mission description says "Wait until EV1 Primary O2 tank > 3000 psi". Tank pressure in TSS is storage × 30 and cannot exceed 3000, so "> 3000" can never be true. The 2025-26 Test Week procedure said "> 2950 psi". "Wait until SUIT Pressure, O2 Pressure = 4" needs a tolerance.
+- **What we found.**
+  - The sample procedure in the mission description says "Wait until EV1 Primary O2 tank > 3000 psi". Tank pressure in TSS is storage × 30 and cannot exceed 3000, so "> 3000" can never be true.
+  - The 2025-26 Test Week procedure said "> 2950 psi".
+  - "Wait until SUIT Pressure, O2 Pressure = 4" needs a tolerance.
 - **Question.** What are the intended thresholds and tolerances?
 
 ### 12. Errors in the README examples and payloads
@@ -90,12 +110,21 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 13. XRF and comm tower data
 
-- **What we found.** Subscribing to the XRF scanner (device 6) or CTS (device 5) is accepted, but nothing is ever sent; the code says the layouts are "still to define". No table maps an RFID tag to a rock in `RockData.json`. A group holds one payload subscription at a time, so subscribing to the XRF scanner replaces the SSU or SPM subscription, while the mission description says "Spectroscopy readings are taken at each POI."
+- **What we found.**
+  - Subscribing to the XRF scanner (device 6) or CTS (device 5) is accepted, but nothing is ever sent; the code says the layouts are "still to define".
+  - No table maps an RFID tag to a rock in `RockData.json`.
+  - A group holds one payload subscription at a time, so subscribing to the XRF scanner replaces the SSU or SPM subscription, while the mission description says "Spectroscopy readings are taken at each POI."
 - **Question.** What will the XRF and CTS packets contain, and when? Will the rock name and composition be in the XRF packet? Will a team be able to receive XRF data and the payload device's data at the same POI?
 
 ### 14. Position and other crew
 
-- **What we found.** Last year's coordinate document says "All coordinates follow the same units found in the TSS (meters)" and puts the HAB at (-5670, -10060). The annotated Rock Yard map shows X increasing to the right and Y upward. Nothing states the origin, which way is north, or what `imu.heading` is measured from. In the code, position is written by commands 2017 to 2019 "from the TSS-Location-App Python server". `EVA.json` holds one suit. The mission description says "NASA will provide a method for simulating the DCU location system to assist with your development."
+- **What we found.**
+  - Last year's coordinate document says "All coordinates follow the same units found in the TSS (meters)" and puts the HAB at (-5670, -10060).
+  - The annotated Rock Yard map shows X increasing to the right and Y upward.
+  - Nothing states the origin, which way is north, or what `imu.heading` is measured from.
+  - In the code, position is written by commands 2017 to 2019 "from the TSS-Location-App Python server".
+  - `EVA.json` holds one suit.
+  - The mission description says "NASA will provide a method for simulating the DCU location system to assist with your development."
 - **Question.** How does the EV's position reach TSS this year, and do teams send it? Is the grid the same as last year, where is north, and what is `imu.heading` relative to? Will POI coordinates use this grid? Where does the second crew member's position come from? When will the location simulator be available?
 - **Why it matters.** The map must show our own position and "the location of live assets, such other crew members" (requirement 2b).
 
@@ -106,7 +135,10 @@ Everything under "What we found" comes from three sources: reading and running t
 
 ### 16. Telemetry ranges and warnings
 
-- **What we found.** The ranges document gives a minimum and maximum for each value. It also says the user "should be alerted if the values are nearing their minimum nominal value, even if they are still within range", and gives no threshold for "nearing". In the current build some values sit outside their range all the time (coolant storage 0, suit oxygen pressure 0, total suit pressure about 0).
+- **What we found.**
+  - The ranges document gives a minimum and maximum for each value.
+  - It also says the user "should be alerted if the values are nearing their minimum nominal value, even if they are still within range", and gives no threshold for "nearing".
+  - In the current build some values sit outside their range all the time (coolant storage 0, suit oxygen pressure 0, total suit pressure about 0).
 - **Question.** Is this the ranges document for 2026-27? Is there an intended threshold for "nearing", or do teams choose it? At Test Week, will faults be injected through the `error` flags, through telemetry going out of range, or both?
 
 ### 17. Network at Test Week

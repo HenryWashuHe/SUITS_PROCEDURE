@@ -5,6 +5,7 @@ namespace Suits.Core.Mission
     /// <summary>
     /// Normalized positions of the six UIA switches for EV-1. Immutable; two instances with
     /// the same positions are equal.
+    /// Compare with Equals: the == and != operators compare references, not values.
     /// </summary>
     public sealed class UiaState : IEquatable<UiaState>
     {

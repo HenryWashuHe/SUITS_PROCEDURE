@@ -7,7 +7,10 @@ namespace Suits.Core.Mission
     /// Feeds the UIA and DCU telemetry of a <see cref="TssLink"/> into a
     /// <see cref="MissionState"/> as source <see cref="MissionSource.TssDirect"/>, through a
     /// <see cref="SwitchMapper"/>. Samples are applied inside <see cref="TssLink.Tick"/>, on
-    /// its thread, with the time of that Tick and an age of zero.
+    /// its thread, with the time of that Tick and an age of <see cref="TssLink.ReceiveWindow"/>:
+    /// the link cannot tell when between two Ticks a packet arrived, so the sample counts as
+    /// old as it can be. That is about one frame in normal running; after a long gap between
+    /// Ticks the backlog is stored as old, and goes stale, instead of passing for fresh.
     /// </summary>
     public sealed class TssMissionFeed : IDisposable
     {
@@ -54,12 +57,12 @@ namespace Suits.Core.Mission
 
         private void OnUia(UiaRaw raw)
         {
-            _state.Apply(_mapper.MapUia(raw), MissionSource.TssDirect, _link.Now, TimeSpan.Zero);
+            _state.Apply(_mapper.MapUia(raw), MissionSource.TssDirect, _link.Now, _link.ReceiveWindow);
         }
 
         private void OnDcu(DcuRaw raw)
         {
-            _state.Apply(_mapper.MapDcu(raw), MissionSource.TssDirect, _link.Now, TimeSpan.Zero);
+            _state.Apply(_mapper.MapDcu(raw), MissionSource.TssDirect, _link.Now, _link.ReceiveWindow);
         }
     }
 }

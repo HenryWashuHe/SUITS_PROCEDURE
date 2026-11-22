@@ -10,14 +10,13 @@ namespace Suits.Core.Tests
 {
     /// <summary>
     /// Talks to a real TSS over UDP. Explicit: these never run in a normal test run.
-    /// Set TSS_HOST to the address TSS prints at start, assign this machine's device to a
-    /// group with a team on the TSS web page, then run
-    /// <c>dotnet test --filter Category=Integration</c>. The tests only send Subscribe; they
-    /// never write to TSS.
+    /// Set TSS_HOST to the address TSS prints at start and assign this machine's device to a
+    /// group with a team on the TSS web page. Then:
+    /// <c>dotnet test --filter Category=Integration</c> runs the test that needs nobody at
+    /// TSS; <c>dotnet test --filter Category=IntegrationManual</c> runs the one during which
+    /// somebody must flip a switch. The tests only send Subscribe; they never write to TSS.
     /// </summary>
     [TestFixture]
-    [Category("Integration")]
-    [Explicit("Needs a running TSS; set TSS_HOST.")]
     public class TssIntegrationTests
     {
         private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(5);
@@ -35,6 +34,8 @@ namespace Suits.Core.Tests
         }
 
         [Test]
+        [Category("Integration")]
+        [Explicit("Needs a running TSS; set TSS_HOST.")]
         public void SubscribeUia_IsAckedAndUiaTelemetryArrivesWithinFiveSeconds()
         {
             Inbox inbox = new Inbox();
@@ -69,6 +70,8 @@ namespace Suits.Core.Tests
         /// TSS_FLIP_TIMEOUT_S sets how long it waits; the default is 30 seconds.
         /// </summary>
         [Test]
+        [Category("IntegrationManual")]
+        [Explicit("Needs a running TSS and somebody to flip EMU PWR; set TSS_HOST.")]
         public void EmuPowerFlip_ReachesMissionState()
         {
             double timeoutSeconds = 30;
@@ -107,6 +110,7 @@ namespace Suits.Core.Tests
                     "uia.emu_power stayed " + seen[0] + " for " + timeoutSeconds + " s. Flip EMU PWR on the TSS web page while the test runs.");
                 Assert.That(mission.SourceOf(MissionGroup.Uia), Is.EqualTo(MissionSource.TssDirect));
                 Assert.That(link.State, Is.EqualTo(LinkState.Streaming));
+                Assert.That(link.IsAnswering, Is.True);
             }
         }
 

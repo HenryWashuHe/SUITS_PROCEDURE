@@ -6,9 +6,11 @@ namespace Suits.Core.Mission
 {
     /// <summary>
     /// Suit telemetry as a read-only map from field name to number. The names are the keys of
-    /// the "telemetry" section of TSS's EVA.json, for example "oxy_pri_pressure" (psi) or
-    /// "heart_rate" (bpm); units are those of NASA's ranges document. A source may send only
-    /// some of the fields. Immutable; two instances with the same names and numbers are equal.
+    /// the "telemetry" section of TSS's EVA.json except eva_elapsed_time, for example
+    /// "oxy_pri_pressure" (psi) or "heart_rate" (bpm); units are those of the headset-backend
+    /// contract, section 4.2. A source may send only some of the fields. Immutable; two
+    /// instances with the same names and numbers are equal.
+    /// Compare with Equals: the == and != operators compare references, not values.
     /// </summary>
     public sealed class SuitState : IEquatable<SuitState>
     {

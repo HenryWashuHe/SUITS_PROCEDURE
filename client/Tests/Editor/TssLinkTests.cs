@@ -22,6 +22,7 @@ namespace Suits.Core.Tests
         private TssLink _link;
         private List<LinkState> _states;
         private List<string> _events;
+        private List<bool> _answering;
 
         [SetUp]
         public void SetUp()
@@ -30,7 +31,9 @@ namespace Suits.Core.Tests
             _link = new TssLink(_transport, () => 0x691B90A7);
             _states = new List<LinkState>();
             _events = new List<string>();
+            _answering = new List<bool>();
             _link.StateChanged += state => _states.Add(state);
+            _link.AnsweringChanged += answering => _answering.Add(answering);
             _link.UiaReceived += uia => _events.Add("uia");
             _link.DcuReceived += dcu => _events.Add("dcu");
             _link.SsuReceived += ssu => _events.Add("ssu");
@@ -47,6 +50,15 @@ namespace Suits.Core.Tests
             return PacketCodec.Encode(new TssPacket(1, (ushort)device, (ushort)TssMessage.Telemetry, data));
         }
 
+        // Delivers a datagram between two Ticks at the same time, so that the link counts
+        // it as received exactly then (a receive window of zero).
+        private void DeliverAt(double seconds, string hex)
+        {
+            _link.Tick(Seconds(seconds));
+            _transport.DeliverHex(hex);
+            _link.Tick(Seconds(seconds));
+        }
+
         // ---- subscribing ----
 
         [Test]
@@ -54,6 +66,7 @@ namespace Suits.Core.Tests
         {
             Assert.That(_transport.SentHex, Is.Empty);
             Assert.That(_link.State, Is.EqualTo(LinkState.Unregistered));
+            Assert.That(_link.IsAnswering, Is.False);
             Assert.That(_link.PoiDevice, Is.Null);
         }
 
@@ -62,6 +75,7 @@ namespace Suits.Core.Tests
         {
             Assert.That(_link.ResubscribeInterval, Is.EqualTo(Seconds(3)));
             Assert.That(_link.StaleAfter, Is.EqualTo(Seconds(4)));
+            Assert.That(TssLink.MinResubscribeInterval, Is.EqualTo(Seconds(1)));
         }
 
         [Test]
@@ -114,6 +128,15 @@ namespace Suits.Core.Tests
             Assert.That(_transport.SentHex.Count, Is.EqualTo(4));
         }
 
+        [TestCase(0.0)]
+        [TestCase(-3.0)]
+        [TestCase(0.999)]
+        public void ResubscribeInterval_RejectsLessThanOneSecond(double seconds)
+        {
+            Assert.That(() => _link.ResubscribeInterval = Seconds(seconds), Throws.InstanceOf<ArgumentOutOfRangeException>());
+            Assert.That(_link.ResubscribeInterval, Is.EqualTo(Seconds(3)));
+        }
+
         [Test]
         public void Subscribe_UsesTheUnixTimeFunction()
         {
@@ -163,7 +186,7 @@ namespace Suits.Core.Tests
         }
 
         [Test]
-        public void SetPoiDevice_Null_UnsubscribesOnceAndStopsResubscribing()
+        public void SetPoiDevice_Null_UnsubscribesOnce_WhenNoPayloadTelemetryFollows()
         {
             _link.Tick(Seconds(0));
             _link.SetPoiDevice(TssDevice.Ssu);
@@ -177,6 +200,105 @@ namespace Suits.Core.Tests
             _transport.SentHex.Clear();
             _link.Tick(Seconds(3));
             Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+        }
+
+        [Test]
+        public void SetPoiDevice_Null_RepeatsUnsubscribeWhilePayloadTelemetryStillArrives_AtMostTwice()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _link.SetPoiDevice(null);
+            _transport.SentHex.Clear();
+
+            // The Unsubscribe was lost: SSU telemetry keeps coming.
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(3));
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, Unsubscribe }));
+
+            _transport.SentHex.Clear();
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(6));
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, Unsubscribe }));
+
+            // Three Unsubscribes in all. Another device of the group wants the stream.
+            _transport.SentHex.Clear();
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(9));
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+            Assert.That(_link.PoiDevice, Is.Null);
+            Assert.That(_events, Is.EqualTo(new[] { "ssu", "ssu", "ssu" }), "payload events continue while PoiDevice is null");
+        }
+
+        [Test]
+        public void SetPoiDevice_Null_StopsRepeatingOncePayloadTelemetryStops()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Spm);
+            _link.SetPoiDevice(null);
+            _transport.Deliver(Telemetry(TssDevice.Spm, new byte[31]));
+            _link.Tick(Seconds(3));
+            _transport.SentHex.Clear();
+
+            _link.Tick(Seconds(6));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+        }
+
+        [Test]
+        public void SetPoiDevice_Null_PayloadTelemetryWithoutALayoutAlsoCountsAsStillStreaming()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Cts);
+            _link.SetPoiDevice(null);
+            _transport.SentHex.Clear();
+
+            _transport.Deliver(Telemetry(TssDevice.Cts, new byte[6]));
+            _link.Tick(Seconds(3));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, Unsubscribe }));
+            Assert.That(_link.PacketsRejected, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SetPoiDevice_Null_SwitchTelemetryDoesNotRepeatTheUnsubscribe()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _link.SetPoiDevice(null);
+            _transport.SentHex.Clear();
+
+            _transport.DeliverHex(UiaAllOff);
+            _transport.Deliver(Telemetry(TssDevice.Dcu, new byte[6]));
+            _link.Tick(Seconds(3));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+        }
+
+        [Test]
+        public void SetPoiDevice_ADeviceAfterNull_CancelsTheUnsubscribeRepeats()
+        {
+            _link.Tick(Seconds(0));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _link.SetPoiDevice(null);
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _transport.SentHex.Clear();
+
+            _link.Tick(Seconds(3));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, SubscribeSsu }));
+        }
+
+        [Test]
+        public void PayloadTelemetry_WithoutSetPoiDeviceNull_NeverSendsUnsubscribe()
+        {
+            // The laptop subscribed the group's POI; the headset must not cancel it.
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(0));
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(3));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia, SubscribeDcu, SubscribeUia }));
         }
 
         [Test]
@@ -232,8 +354,7 @@ namespace Suits.Core.Tests
             _link.Tick(Seconds(2));
             Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
 
-            _transport.DeliverHex(UiaAllOff);
-            _link.Tick(Seconds(3));
+            DeliverAt(3, UiaAllOff);
             Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
 
             _link.Tick(Seconds(7));
@@ -295,15 +416,124 @@ namespace Suits.Core.Tests
         }
 
         [Test]
-        public void State_NotAssignedWhileStreaming_IsUnassigned()
+        public void State_NotAssignedWhileStreaming_StaysStreaming_ThenIsUnassigned()
         {
+            // Contract 4.2: streaming wins over unassigned, and unassigned over subscribed.
+            _transport.DeliverHex(AckOk);
             _transport.DeliverHex(UiaAllOff);
             _link.Tick(Seconds(0));
 
             _transport.DeliverHex(AckNotAssigned);
             _link.Tick(Seconds(1));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
 
+            _link.Tick(Seconds(4.1));
             Assert.That(_link.State, Is.EqualTo(LinkState.Unassigned));
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Subscribed, LinkState.Streaming, LinkState.Unassigned }));
+        }
+
+        [Test]
+        public void State_NotAssignedThenTelemetryThenSilence_EndsUnassigned()
+        {
+            _transport.DeliverHex(AckNotAssigned);
+            _link.Tick(Seconds(1));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unassigned));
+
+            DeliverAt(2, UiaAllOff);
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+
+            _link.Tick(Seconds(7));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unassigned), "the last Ack still says not assigned");
+        }
+
+        [Test]
+        public void State_AckOrderWithinOneTick_DoesNotMatter_TheLastAckCounts()
+        {
+            _transport.DeliverHex(AckOk);
+            _transport.DeliverHex(AckNotAssigned);
+            _link.Tick(Seconds(0));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Unassigned));
+
+            _transport.DeliverHex(AckNotAssigned);
+            _transport.DeliverHex(AckOk);
+            _link.Tick(Seconds(1));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+        }
+
+        [Test]
+        public void State_DcuTelemetryAlone_IsStreaming()
+        {
+            _transport.Deliver(Telemetry(TssDevice.Dcu, new byte[6]));
+            _link.Tick(Seconds(0));
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+        }
+
+        [Test]
+        public void State_PayloadTelemetryAlone_IsSubscribed_NotStreaming()
+        {
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _transport.Deliver(Telemetry(TssDevice.Spm, new byte[31]));
+            _link.Tick(Seconds(0));
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+            Assert.That(_events, Is.EqualTo(new[] { "ssu", "spm" }));
+            Assert.That(_link.PacketsReceived, Is.EqualTo(2));
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Subscribed }));
+        }
+
+        [Test]
+        public void State_PayloadTelemetry_DoesNotKeepAStaleLinkStreaming()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(0));
+
+            _transport.Deliver(Telemetry(TssDevice.Ssu, new byte[34]));
+            _link.Tick(Seconds(5));
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+        }
+
+        [Test]
+        public void State_TelemetryThatWaitedAcrossALongGapBetweenTicks_IsNotStreaming()
+        {
+            _link.Tick(Seconds(0));
+            _transport.DeliverHex(UiaAllOff);
+
+            // The app was paused: the packet may be up to a minute old.
+            _link.Tick(Seconds(60));
+
+            Assert.That(_events, Is.EqualTo(new[] { "uia" }));
+            Assert.That(_link.ReceiveWindow, Is.EqualTo(Seconds(60)));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+            Assert.That(_link.IsAnswering, Is.False);
+            Assert.That(_states, Is.EqualTo(new[] { LinkState.Subscribed }));
+        }
+
+        [Test]
+        public void ReceiveWindow_IsTheTimeSinceThePreviousTick_AndZeroOnTheFirst()
+        {
+            _link.Tick(Seconds(10));
+            Assert.That(_link.ReceiveWindow, Is.EqualTo(TimeSpan.Zero));
+
+            _link.Tick(Seconds(10.5));
+            Assert.That(_link.ReceiveWindow, Is.EqualTo(Seconds(0.5)));
+
+            _link.Tick(Seconds(10.5));
+            Assert.That(_link.ReceiveWindow, Is.EqualTo(TimeSpan.Zero));
+        }
+
+        [Test]
+        public void ReceiveWindow_IsVisibleInsideEventHandlers()
+        {
+            TimeSpan seen = TimeSpan.Zero;
+            _link.UiaReceived += uia => seen = _link.ReceiveWindow;
+            _link.Tick(Seconds(1));
+            _transport.DeliverHex(UiaAllOff);
+
+            _link.Tick(Seconds(1.25));
+
+            Assert.That(seen, Is.EqualTo(Seconds(0.25)));
         }
 
         [Test]
@@ -342,6 +572,127 @@ namespace Suits.Core.Tests
             Assert.That(_link.PacketsReceived, Is.EqualTo(1));
             Assert.That(_link.PacketsRejected, Is.EqualTo(0));
             Assert.That(_states, Is.Empty);
+        }
+
+        [TestCase(0.0)]
+        [TestCase(-1.0)]
+        public void StaleAfter_RejectsZeroAndNegative(double seconds)
+        {
+            Assert.That(() => _link.StaleAfter = Seconds(seconds), Throws.InstanceOf<ArgumentOutOfRangeException>());
+            Assert.That(_link.StaleAfter, Is.EqualTo(Seconds(4)));
+        }
+
+        // ---- is TSS answering ----
+
+        [Test]
+        public void IsAnswering_TrueFromTheFirstValidPacket_FalseAfterThreeSilentIntervals()
+        {
+            _link.Tick(Seconds(0));
+            Assert.That(_link.IsAnswering, Is.False);
+
+            DeliverAt(1, AckOk);
+            Assert.That(_link.IsAnswering, Is.True);
+
+            _link.Tick(Seconds(10));
+            Assert.That(_link.IsAnswering, Is.True, "exactly three intervals of silence still counts");
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+
+            _link.Tick(Seconds(10.1));
+            Assert.That(_link.IsAnswering, Is.False);
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed), "the state keeps what TSS last said");
+
+            DeliverAt(20, AckOk);
+            Assert.That(_link.IsAnswering, Is.True);
+            Assert.That(_answering, Is.EqualTo(new[] { true, false, true }));
+        }
+
+        [TestCase(AckNotAssigned)]
+        [TestCase(AckBadSubscribe)]
+        [TestCase(UiaAllOff)]
+        public void IsAnswering_AnyValidPacketCounts(string hex)
+        {
+            _transport.DeliverHex(hex);
+            _link.Tick(Seconds(0));
+
+            Assert.That(_link.IsAnswering, Is.True);
+        }
+
+        [Test]
+        public void IsAnswering_GarbageDoesNotCount()
+        {
+            _transport.DeliverHex("01000000");
+            _transport.DeliverHex("691b90a700110005000300000000000052");
+            _link.Tick(Seconds(0));
+
+            Assert.That(_link.IsAnswering, Is.False);
+            Assert.That(_answering, Is.Empty);
+        }
+
+        [Test]
+        public void IsAnswering_FollowsTheResubscribeInterval()
+        {
+            _link.ResubscribeInterval = Seconds(1);
+            _transport.DeliverHex(AckOk);
+            _link.Tick(Seconds(0));
+
+            _link.Tick(Seconds(3));
+            Assert.That(_link.IsAnswering, Is.True);
+
+            _link.Tick(Seconds(3.1));
+            Assert.That(_link.IsAnswering, Is.False);
+        }
+
+        [Test]
+        public void IsAnswering_AVeryLongResubscribeIntervalDoesNotOverflow()
+        {
+            _link.ResubscribeInterval = TimeSpan.MaxValue;
+            _transport.DeliverHex(AckOk);
+            _link.Tick(Seconds(0));
+
+            _link.Tick(Seconds(3600));
+
+            Assert.That(_link.IsAnswering, Is.True);
+        }
+
+        // ---- a clock that goes backwards ----
+
+        [Test]
+        public void Tick_WhenTheClockGoesBackwards_SubscribesAgainAndStopsStreaming()
+        {
+            _transport.DeliverHex(AckOk);
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(1000));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            _transport.SentHex.Clear();
+
+            _link.Tick(Seconds(0));
+
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
+            Assert.That(_link.IsAnswering, Is.False);
+            Assert.That(_link.ReceiveWindow, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_link.Now, Is.EqualTo(Seconds(0)));
+        }
+
+        [Test]
+        public void Tick_AfterTheClockWentBackwards_WorksOnTheNewClock()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(1000));
+            _link.Tick(Seconds(0));
+            _transport.SentHex.Clear();
+
+            _link.Tick(Seconds(2.9));
+            Assert.That(_transport.SentHex, Is.Empty);
+
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(3));
+            Assert.That(_transport.SentHex, Is.EqualTo(new[] { SubscribeDcu, SubscribeUia }));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            Assert.That(_link.IsAnswering, Is.True);
+
+            _link.Tick(Seconds(7));
+            Assert.That(_link.State, Is.EqualTo(LinkState.Subscribed));
         }
 
         [Test]
@@ -535,6 +886,33 @@ namespace Suits.Core.Tests
 
             Assert.That(_transport.HasListener, Is.False);
             Assert.That(_events, Is.Empty);
+        }
+
+        [Test]
+        public void Dispose_StopsSending()
+        {
+            _link.Dispose();
+
+            _link.Tick(Seconds(0));
+            _link.Tick(Seconds(3));
+            _link.SetPoiDevice(TssDevice.Ssu);
+            _link.SetPoiDevice(null);
+
+            Assert.That(_transport.SentHex, Is.Empty);
+            Assert.That(_link.PoiDevice, Is.Null);
+        }
+
+        [Test]
+        public void Dispose_KeepsTheLastState_AndTickNoLongerChangesIt()
+        {
+            _transport.DeliverHex(UiaAllOff);
+            _link.Tick(Seconds(0));
+
+            _link.Dispose();
+            _link.Tick(Seconds(60));
+
+            Assert.That(_link.State, Is.EqualTo(LinkState.Streaming));
+            Assert.That(_link.Now, Is.EqualTo(Seconds(0)));
         }
 
         [Test]
