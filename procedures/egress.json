@@ -1,0 +1,235 @@
+{
+  "id": "egress",
+  "version": 1,
+  "title": "EVA Egress",
+  "source": "FY27 NASA SUITS Mission Description, Appendix A: Sample UIA Procedures (p. 10). Subject to change before Test Week.",
+  "sections": [
+    {
+      "id": "connect",
+      "title": "Connect UIA to DCU and start Depress",
+      "steps": [
+        {
+          "id": "egress.connect.1",
+          "actor": "UIA_AND_DCU",
+          "instruction": "EV1 verify umbilical connection from UIA to DCU",
+          "verify": { "mode": "manual" },
+          "notes": "TSS has no field for the umbilical."
+        },
+        {
+          "id": "egress.connect.2",
+          "actor": "UIA",
+          "instruction": "EV-1, EMU PWR – ON",
+          "target": { "device": "uia", "control": "emu_power", "position": "ON" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.emu_power", "op": "==", "value": "ON" }] }
+        },
+        {
+          "id": "egress.connect.3",
+          "actor": "DCU",
+          "instruction": "BATT – UMB",
+          "target": { "device": "dcu", "control": "batt", "position": "UMB" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.batt", "op": "==", "value": "UMB" }] },
+          "notes": "TSS build 7dfc42b always reports 0 for the DCU battery byte, so the adapter reports dcu.batt as UNKNOWN and this step falls back to manual confirm until NASA fixes it."
+        },
+        {
+          "id": "egress.connect.4",
+          "actor": "UIA",
+          "instruction": "DEPRESS PUMP PWR – ON",
+          "target": { "device": "uia", "control": "depress_pump", "position": "ON" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.depress_pump", "op": "==", "value": "ON" }] }
+        }
+      ]
+    },
+    {
+      "id": "prep_o2",
+      "title": "Prep O2 Tanks",
+      "steps": [
+        {
+          "id": "egress.prep_o2.1",
+          "actor": "UIA",
+          "instruction": "OXYGEN O2 VENT – OPEN",
+          "target": { "device": "uia", "control": "o2_vent", "position": "OPEN" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_vent", "op": "==", "value": "OPEN" }] }
+        },
+        {
+          "id": "egress.prep_o2.2",
+          "actor": "HMD",
+          "instruction": "Wait until both Primary and Secondary OXY tanks are < 10 psi",
+          "watch": ["suit.oxy_pri_pressure", "suit.oxy_sec_pressure"],
+          "verify": {
+            "mode": "auto",
+            "all": [
+              { "field": "suit.oxy_pri_pressure", "op": "<", "value": 10 },
+              { "field": "suit.oxy_sec_pressure", "op": "<", "value": 10 }
+            ],
+            "hold_ms": 2000
+          }
+        },
+        {
+          "id": "egress.prep_o2.3",
+          "actor": "UIA",
+          "instruction": "OXYGEN O2 VENT – CLOSE",
+          "target": { "device": "uia", "control": "o2_vent", "position": "CLOSED" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_vent", "op": "==", "value": "CLOSED" }] }
+        },
+        {
+          "id": "egress.prep_o2.4",
+          "actor": "DCU",
+          "instruction": "OXY – PRI",
+          "target": { "device": "dcu", "control": "oxy", "position": "PRI" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.oxy", "op": "==", "value": "PRI" }] }
+        },
+        {
+          "id": "egress.prep_o2.5",
+          "actor": "UIA",
+          "instruction": "OXYGEN EMU-1 – OPEN",
+          "target": { "device": "uia", "control": "o2_supply", "position": "OPEN" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_supply", "op": "==", "value": "OPEN" }] }
+        },
+        {
+          "id": "egress.prep_o2.6",
+          "actor": "HMD",
+          "instruction": "Wait until EV1 Primary O2 tank > 3000 psi",
+          "watch": ["suit.oxy_pri_pressure"],
+          "verify": {
+            "mode": "auto",
+            "all": [{ "field": "suit.oxy_pri_pressure", "op": ">=", "value": 2950 }],
+            "hold_ms": 2000
+          },
+          "notes": "NASA's text says > 3000 psi, but the TSS simulation caps the tank at exactly 3000, so a strict > 3000 never passes. 2950 is the threshold the 2025-26 procedure used. Change this number when NASA confirms."
+        },
+        {
+          "id": "egress.prep_o2.7",
+          "actor": "UIA",
+          "instruction": "OXYGEN EMU-1 – CLOSE",
+          "target": { "device": "uia", "control": "o2_supply", "position": "CLOSED" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_supply", "op": "==", "value": "CLOSED" }] }
+        },
+        {
+          "id": "egress.prep_o2.8",
+          "actor": "DCU",
+          "instruction": "OXY – SEC",
+          "target": { "device": "dcu", "control": "oxy", "position": "SEC" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.oxy", "op": "==", "value": "SEC" }] }
+        },
+        {
+          "id": "egress.prep_o2.9",
+          "actor": "UIA",
+          "instruction": "OXYGEN EMU-1 – OPEN",
+          "target": { "device": "uia", "control": "o2_supply", "position": "OPEN" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_supply", "op": "==", "value": "OPEN" }] }
+        },
+        {
+          "id": "egress.prep_o2.10",
+          "actor": "HMD",
+          "instruction": "Wait until EV1 Secondary O2 tank > 3000 psi",
+          "watch": ["suit.oxy_sec_pressure"],
+          "verify": {
+            "mode": "auto",
+            "all": [{ "field": "suit.oxy_sec_pressure", "op": ">=", "value": 2950 }],
+            "hold_ms": 2000
+          },
+          "notes": "Same threshold caveat as egress.prep_o2.6."
+        },
+        {
+          "id": "egress.prep_o2.11",
+          "actor": "UIA",
+          "instruction": "OXYGEN EMU-1 – CLOSE",
+          "target": { "device": "uia", "control": "o2_supply", "position": "CLOSED" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.o2_supply", "op": "==", "value": "CLOSED" }] }
+        },
+        {
+          "id": "egress.prep_o2.12",
+          "actor": "DCU",
+          "instruction": "OXY – PRI",
+          "target": { "device": "dcu", "control": "oxy", "position": "PRI" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.oxy", "op": "==", "value": "PRI" }] }
+        }
+      ]
+    },
+    {
+      "id": "end_depress",
+      "title": "END Depress, Check Switches and Disconnect",
+      "steps": [
+        {
+          "id": "egress.end_depress.1",
+          "actor": "HMD",
+          "instruction": "Wait until SUIT Pressure, O2 Pressure = 4",
+          "watch": ["suit.suit_pressure_total", "suit.suit_pressure_oxy"],
+          "verify": {
+            "mode": "auto",
+            "all": [
+              { "field": "suit.suit_pressure_total", "op": "within", "value": 4.0, "tolerance": 0.1 },
+              { "field": "suit.suit_pressure_oxy", "op": "within", "value": 4.0, "tolerance": 0.1 }
+            ],
+            "hold_ms": 2000
+          },
+          "notes": "Never test a float for equality. The tolerance is a placeholder until NASA states one; NASA's nominal bands are 3.5-4.5 psi total and 3.5-4.1 psi O2."
+        },
+        {
+          "id": "egress.end_depress.2",
+          "actor": "UIA",
+          "instruction": "DEPRESS PUMP PWR – OFF",
+          "target": { "device": "uia", "control": "depress_pump", "position": "OFF" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.depress_pump", "op": "==", "value": "OFF" }] }
+        },
+        {
+          "id": "egress.end_depress.3",
+          "actor": "DCU",
+          "instruction": "BATT – LOCAL",
+          "target": { "device": "dcu", "control": "batt", "position": "LOCAL" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.batt", "op": "==", "value": "LOCAL" }] },
+          "notes": "Same battery-byte caveat as egress.connect.3. A raw byte of 0 must not be read as LOCAL."
+        },
+        {
+          "id": "egress.end_depress.4",
+          "actor": "UIA",
+          "instruction": "EV-1 EMU PWR – OFF",
+          "target": { "device": "uia", "control": "emu_power", "position": "OFF" },
+          "verify": { "mode": "auto", "all": [{ "field": "uia.emu_power", "op": "==", "value": "OFF" }] }
+        },
+        {
+          "id": "egress.end_depress.5",
+          "actor": "DCU",
+          "instruction": "Verify OXY – PRI",
+          "target": { "device": "dcu", "control": "oxy", "position": "PRI" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.oxy", "op": "==", "value": "PRI" }] }
+        },
+        {
+          "id": "egress.end_depress.6",
+          "actor": "DCU",
+          "instruction": "Verify COMMS – A",
+          "target": { "device": "dcu", "control": "comm", "position": "A" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.comm", "op": "==", "value": "A" }] }
+        },
+        {
+          "id": "egress.end_depress.7",
+          "actor": "DCU",
+          "instruction": "Verify FAN – PRI",
+          "target": { "device": "dcu", "control": "fan", "position": "PRI" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.fan", "op": "==", "value": "PRI" }] }
+        },
+        {
+          "id": "egress.end_depress.8",
+          "actor": "DCU",
+          "instruction": "Verify PUMP – CLOSE",
+          "target": { "device": "dcu", "control": "pump", "position": "CLOSED" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.pump", "op": "==", "value": "CLOSED" }] }
+        },
+        {
+          "id": "egress.end_depress.9",
+          "actor": "DCU",
+          "instruction": "Verify CO2 – A",
+          "target": { "device": "dcu", "control": "co2", "position": "A" },
+          "verify": { "mode": "auto", "all": [{ "field": "dcu.co2", "op": "==", "value": "A" }] }
+        },
+        {
+          "id": "egress.end_depress.10",
+          "actor": "UIA_AND_DCU",
+          "instruction": "EV1 disconnect UIA and DCU umbilical",
+          "verify": { "mode": "manual" },
+          "notes": "TSS has no field for the umbilical."
+        }
+      ]
+    }
+  ]
+}
