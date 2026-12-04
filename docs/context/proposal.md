@@ -1,6 +1,6 @@
 # What the team told NASA it would build: the proposal
 
-Source: the team's "Software Proposal for NASA SUITS 2027 Design Challenge" (27 pages, references accessed 2026-10-22). This page covers its Technical Section (parts A to G, pages 3 to 14) and Appendices C and D (page 27). The PDF is not in this repository; ask the mission leads for it.
+Source: the team's "Software Proposal for NASA SUITS 2027 Design Challenge" (27 pages, references accessed 2026-10-22). This page covers its Technical Section (parts A to G, pages 3 to 14) and Appendices C and D (page 27). That part of the PDF is in this repository as [proposal-technical-section.pdf](proposal-technical-section.pdf) (14 pages: the contents page, pages 3 to 14 and page 27), with Figure 8 of Appendix B (page 26, the mock-up of a procedure step on the display) as [proposal-appendix-b-fig8.png](proposal-appendix-b-fig8.png). The rest of the proposal (cover, outreach, administrative section, the other appendices) holds contact details and signatures and is left out because the repository is public; ask the mission leads for it.
 
 How to read this page:
 
@@ -84,6 +84,8 @@ The proposal uses "backend", "local backend", "central server" and "team laptop"
 
 ### Caution and warning
 
+The proposal does not name the machine that does this comparison (section 13). The client design computes alerts on the headset; whether the backend computes any is open ([decisions.md](decisions.md), section 2).
+
 | Commitment | Part |
 |---|---|
 | The system continuously compares suit telemetry (oxygen pressure, CO2 levels and heart rate are named) with predefined operating ranges. | B, Suit Procedure |
@@ -158,7 +160,7 @@ Main source: proposal part B, "UIA Recognition with Computer Vision". Other part
 | Metrics to measure | Panel detection recall, switch identification accuracy, overlay alignment error, end-to-end latency. | B |
 | DCU | The DCU mirror covers the DCU when it is outside the camera's view. Part C also says CV highlights "UIA/DCU" switches during ingress. | B, DCU UI Mirror; C |
 | Test | HITL test 3 (Jan 25): participants run the UIA procedures on a cardboard UIA mock-up. One measure is CV switch identification accuracy. | E |
-| Schedule | Table 1 has no CV column and no cell names CV. The Procedures column has "cardboard UIA" in the winter break row (section 11). | Appendix D |
+| Schedule | Table 1 has no CV column and no cell names CV. Two cells concern it: "EV camera capture" in the Geology column for sprint 2, and "cardboard UIA" in the Procedures column in the winter break row (section 11). | Appendix D |
 
 Other camera uses in the proposal that are not assigned to CV by name:
 
@@ -255,7 +257,7 @@ Proposal part C.
 
 ## 10. Human-in-the-loop tests
 
-Proposal part E, with the "verifies" notes from Table 1 (Appendix D). Dates run from October 2026 to May 2027. Sessions are planned for 3 to 5 p.m. with about five participants; a spotter accompanies anyone walking in the headset. Requirement ids are NASA's, listed in [mission.md](mission.md), section 4.
+Proposal part E, with the "verifies" notes from Table 1 (Appendix D). Dates run from October 2026 to May 2027. Sessions are planned for 3 to 5 p.m. with about five participants; a spotter accompanies anyone walking in the headset. Requirement ids are written as the proposal writes them: "6a" is item 6.a of NASA's section 4a, listed as 4a.6.a in [mission.md](mission.md), section 4.
 
 | # | Test | Date | What is done | Measured | Verifies (Table 1) |
 |---|---|---|---|---|---|
@@ -303,10 +305,15 @@ Table 1 (Appendix D, page 27), read from the page image. All cells below were le
 
 PLCD and PLCT are the portable lunar camera deployment and teardown procedures.
 
-Cells in the omitted columns that touch the backend or the network:
+Cells in the omitted columns that touch the backend, the network or the headset camera:
 
 | Sprint | Column | Cell |
 |---|---|---|
+| 1 | Geology | TSS camera and spectrometer data |
+| 2 | UI | Telemetry and DCU panels |
+| 2 | Geology | EV camera capture |
+| 3 | UI | Caution and warning alerts |
+| 3 | Geology | XRF reading display |
 | 4 | UI | Switch to NASA TSS plugin once received after team selection |
 | 4 | Geology | XRF through NASA TSS |
 | 9 | UI | Stale-data cautions |
@@ -323,7 +330,7 @@ Later work in this repository read NASA's TSS source and ran it. Some proposal s
 | Camera and XRF data from TSS | Retrieved by the backend. | Read from the source: the XRF device sends nothing in the stream yet, and TSS holds no camera data. | [tss-reference.md](../shared/tss-reference.md), section 6; [mission.md](mission.md), section 3 |
 | NASA's TSS plugin | Sprint 4: switch to the plugin once received. | The plugin is not published. The client core in `client/` implements the TSS stream protocol itself and is tested against a real TSS. | [client/README.md](../../client/README.md); question 2 |
 | Where the procedure engine runs | One rule-based engine on the backend. | Current design: the laptop engine is the authority and the headset holds a fallback engine that takes over when the laptop is lost. The owner has flagged, and not decided, a simpler alternative to raise with the mission leads: the headset engine always in charge, with the laptop receiving procedure state. | [ui-client-design.md](../client/ui-client-design.md), section 5; [headset-backend-contract.md](../backend/headset-backend-contract.md), section 6 |
-| Steps that TSS cannot verify | Every switch step is verified against TSS; asking for the next instruction never bypasses an unmet condition. | Measured: the DCU battery byte is always 0, and the TSS simulation ignores every switch, so the four "wait until" steps cannot complete on the current TSS. The draft contract therefore lets the EV confirm a step whose data is missing, stale or unknown, and override a step whose data never matches, behind a deliberate confirmation. | [tss-reference.md](../shared/tss-reference.md), sections 3 and 4; [headset-backend-contract.md](../backend/headset-backend-contract.md), section 4.4 |
+| Steps that TSS cannot verify | Every switch step is verified against TSS; asking for the next instruction never bypasses an unmet condition. | Measured on TSS build `7dfc42b`: the DCU battery byte is always 0 (fixed in NASA's `0fa19a4`), and the TSS simulation ignores every switch, so the four "wait until" steps cannot complete. The draft contract therefore lets the EV confirm a step whose data is missing, stale or unknown, and override a step whose data never matches, behind a deliberate confirmation. | [tss-reference.md](../shared/tss-reference.md), sections 3 and 4; [headset-backend-contract.md](../backend/headset-backend-contract.md), section 4.4 |
 | Alerts without the laptop | Alerts still reach the EV when the laptop connection is unavailable. | The client design raises alerts on the headset wherever suit telemetry reaches it. Without the laptop that depends on NASA naming a suit telemetry route the headset may use. Not built yet. | [ui-client-design.md](../client/ui-client-design.md), sections 2 and 3 |
 | Procedure storage | Structured data in a local, version-controlled database. | Decided: procedures are JSON files in `procedures/`, checked by a JSON Schema. No engine hard-codes steps. | [procedures/egress.json](../../procedures/egress.json); [headset-backend-contract.md](../backend/headset-backend-contract.md), section 5 |
 | Camera frames to the laptop | Over UDP. | Undecided. The draft contract uses one WebSocket between headset and laptop and reserves its binary frames "for audio and camera data" without defining them. The `cv.*` message types are left to the CV owner. | [headset-backend-contract.md](../backend/headset-backend-contract.md), sections 2 and 3 |

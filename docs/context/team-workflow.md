@@ -2,6 +2,8 @@
 
 For a newcomer, human or coding agent. Sources: the team's "HoloLens 2 Dev Setup on Mac" guide (a Google Doc, not in this repository, summarized here), decisions from the repository owner, and this repository's own files. Each section names its source.
 
+Who needs which section: sections 2, 4, 5 and 6 are Unity and headset-build rules, for client developers and build owners. Backend and computer vision readers need sections 1, 3, 7, 8, 9 and 11.
+
 Abbreviations: TSS (NASA's Telemetry Stream Server), MRTK3 (Mixed Reality Toolkit 3), UWP (Universal Windows Platform, the app format of the HoloLens 2), VM (virtual machine), LFS (Git Large File Storage), PR (pull request), CV (computer vision).
 
 ## 1. Who develops where
@@ -35,11 +37,11 @@ Source: setup guide, Part 1.
 - The Unity rules in sections 2, 4, 5 and 6 are written for the team's Unity project.
 - This repository holds no Unity project (no `Assets/`, `Packages/` or `ProjectSettings/`). Where the team's Unity project lives is undecided (section 11).
 - `client/` is a Unity package that a Unity project adds by path ([client/README.md](../../client/README.md), "Add the package to a Unity project"). It has not yet been imported into a Unity project.
-- This repository uses `main` plus feature branches merged by pull request, the same pattern as section 4.
+- This repository uses `main` plus feature branches merged by pull request, the same pattern as section 4. It has no branch naming rule, no contributing guide, no license file and no continuous integration (section 9).
 
 ## 4. Git rules for the Unity project
 
-Source: setup guide, Parts 1, 3 and 5.
+Source: setup guide, Parts 1, 2, 3 and 5.
 
 | Rule | Detail |
 |---|---|
@@ -73,7 +75,7 @@ Source: setup guide, Parts 3 and 4. For build owners; others need only the facts
 
 - Build settings: UWP, ARM 64-bit, D3D Project, Release, minimum platform version 10.0.18362.0 or newer.
 - XR: OpenXR with the Microsoft HoloLens feature group on the UWP tab, and OpenXR on the Standalone tab so Mac Play mode keeps working. Interaction profiles: Eye Gaze and Microsoft Hand Interaction. Without the hand profiles, hands work in the editor and not on the device.
-- Capabilities named by the guide: Microphone, SpatialPerception, InternetClient, and PrivateNetworkClientServer if the app talks to a local server such as TSS. The UI kit lists the full set it needs ([ui-kit.md](../client/ui-kit.md), section 1).
+- Capabilities named by the guide: Microphone, SpatialPerception, InternetClient, and PrivateNetworkClientServer if the app talks to a local server such as TSS. The UI kit's list adds InternetClientServer, GazeInput and WebCam, the camera capability ([ui-kit.md](../client/ui-kit.md), section 1).
 - Deploy: Unity writes a Visual Studio solution. Visual Studio compiles it for ARM64 and pushes it to the headset over USB. The first deploy pairs with a PIN shown on the headset.
 - Sharing: a build owner creates a sideloading app package (`.msixbundle`). Anyone installs it from a Mac through the headset's Device Portal in a browser.
 - Network: the Mac and the headset must be on a network that allows device-to-device traffic. A phone hotspot works. Campus Wi-Fi often blocks it. A laptop program that the headset connects to is reached the same way, so the same limit applies.
@@ -114,18 +116,18 @@ Source: [README.md](../../README.md), the module READMEs and the repository owne
 | Path | What | Owner | State |
 |---|---|---|---|
 | [client/](../../client/README.md) | Client and UI (headset): Unity package with the client core, in plain C# | Procedures subteam. Henry He leads it and works on the client side only. | Core and tests exist: TSS link and mission state store. |
-| [backend/](../../backend/README.md) | Backend and API (laptop) | Another team member. The folder's README still says "Owner: to assign". | Empty. |
-| [computer-vision/](../../computer-vision/README.md) | Computer vision (laptop) | Another team member. The folder's README still says "Owner: to assign". | Empty. |
+| [backend/](../../backend/README.md) | Backend and API (laptop) | Other team members, not named in this public repository. | No code. Context: [backend/AGENTS.md](../../backend/AGENTS.md). |
+| [computer-vision/](../../computer-vision/README.md) | Computer vision (a laptop, per the proposal) | Other team members, not named in this public repository. | No code. Context: [computer-vision/AGENTS.md](../../computer-vision/AGENTS.md). |
 | [procedures/](../../procedures/) | Procedure data files and their JSON Schema, read by every engine | Shared. Written by the Procedures subteam. | `egress.json`, `procedure.schema.json`. |
 | [docs/](../) | Design documents and references | Shared. Each document names its owner. | See the table in [README.md](../../README.md). |
-| `docs/context/` | Background: [mission.md](mission.md), [proposal.md](proposal.md), this page | Shared. | |
+| `docs/context/` | Background: [mission.md](mission.md), [proposal.md](proposal.md), [decisions.md](decisions.md), this page | Shared. | |
 
 Boundaries that already exist:
 
 - The internals of `backend/` and `computer-vision/` are their owners' decisions. The client owner does not prescribe them.
 - [headset-backend-contract.md](../backend/headset-backend-contract.md) is a proposal for the backend owner to accept or change. Its section 3 gives each subteam a message namespace of its own (`cv.*`, `aia.*`, `nav.*`, `geo.*`, and others).
 - Visual design belongs to a separate UI design team. The client is MVVM (Model-View-ViewModel).
-- Procedures are data in `procedures/*.json`. No engine hard-codes steps.
+- Procedures are data in `procedures/*.json`. The proposal commits to steps as structured data, so no engine hard-codes steps.
 
 ## 9. Running this repository's checks
 
@@ -166,11 +168,11 @@ TSS_HOST=192.168.1.20 dotnet test client/dotnet/Suits.Client.sln --filter Catego
 
 ### Running TSS locally
 
-TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `7dfc42b`). Build and run notes: [tss-reference.md](../shared/tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
+TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `7dfc42b`; NASA's `main` has moved on, see [decisions.md](decisions.md#5-corrections-waiting-on-the-existing-documents), section 5). Commands that were run, including a start without a terminal and device assignment by `curl` in place of the web page: [backend/AGENTS.md](../../backend/AGENTS.md), section 5. Notes: [tss-reference.md](../shared/tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
 
 - TSS binds one network address and prints it. It does not answer on `localhost` unless the machine has no other IPv4 address.
 - Until a device is assigned to a group and a team on the TSS web page, every Subscribe is answered "not assigned".
-- TSS exits when its standard input closes, so start it from a terminal that stays open.
+- TSS exits when its standard input closes, so start it from a terminal that stays open, or give it a pipe as the backend page shows.
 
 ## 10. Team rhythm
 
@@ -194,3 +196,4 @@ Source: the repository owner and [ui-client-design.md](../client/ui-client-desig
 | Whether TSS access and the API become one shared module. The repository owner intends to ask for this restructuring of subteams. | Mission leads |
 | Whether the headset engine is always in charge, instead of the current laptop-authority design. Flagged by the repository owner, not decided. | Mission leads |
 | Answers to the questions for NASA | NASA, through the mission leads |
+| Where cautions and warnings are computed, and who builds a mock of TSS or of mission data | Not written |
