@@ -97,7 +97,7 @@ An index, not a second copy. The contract is the source; numbers are its section
 These parts go beyond message shapes. They are part of the proposal, so the backend owner may accept, change or reject them.
 
 - Section 5 fixes an evaluation model: when a step is evaluated, the "pass", the hold, the deviation rule with its tie-break, and how `rev` counts. It is there so that two engines give the same result. With one engine (undecided, section 7) most of it would not need to be shared.
-- Section 7 says both engines run every conformance case "in CI" and that a lint runs "in CI". No CI exists. How the backend is tested is its owner's decision.
+- Section 7 says both engines run every conformance case "in CI" and that a lint runs "in CI". No CI (continuous integration) exists in this repository. How the backend is tested is its owner's decision.
 - Sections 1 and 6 place the voice assistant and computer vision on the laptop, and say the laptop "uses the headset's state for the assistant and computer vision". That follows the proposal. How programs on the laptop are split is undecided.
 
 ### What the draft does not define
@@ -123,7 +123,7 @@ Found by a first reader on 2026-12-04. None of these has an answer in any docume
 
 - **Checks on received packets.** Validate by size (at least 11 bytes), length field and checksum. Do not require device ID 15 on what you receive: an Ack carries 15, telemetry carries the source device (1 DCU, 2 UIA; measured). The reference's sentence "Apply the same checks to packets you receive" reads otherwise. The client's `PacketCodec.TryDecode` accepts any device ID and `TssLink` checks 15 on Acks only.
 - **Identity is the source IPv4 address.** Two programs on one address are one device to TSS, and telemetry goes to whichever sent a valid packet last (measured). A backend and a Unity editor on the same laptop take each other's telemetry. The laptop and the headset need different addresses.
-- **Subscriptions belong to the group.** With the headset on its own TSS link, the headset's Subscribe or Unsubscribe changes what the laptop receives, and the reverse (source).
+- **Subscriptions belong to the group.** With the headset on its own TSS link and in the same group, the headset's Subscribe or Unsubscribe changes what the laptop receives, and the reverse (source).
 - **Resubscribe every few seconds.** A TSS restart, staff moving the group, or staff toggling the web page clears subscriptions silently. A restart also resets every team's switches, position and payload progress.
 - **Cadence.** Full state of each subscribed device about every 1.1 to 1.2 s on an idle server, faster and irregular while a browser has the web page open (measured).
 - **SPM telemetry** is 31 data bytes on `7dfc42b` and 32 on `0fa19a4` (measured). Accept both.
@@ -419,7 +419,7 @@ It is a computed value, not an agreed conformance case, and it changes with any 
 |---|---|
 | Language, framework, process layout | Backend owner's choice. Unknown to the repository owner. |
 | WebSocket port (8765 in the draft) and how the headset finds the laptop | undecided; backend owner and UI lead (contract section 8) |
-| Whether to accept the contract as drafted | It is a proposal. The client design's milestone M0 counts it agreed when "mission leads and backend owner sign off"; no sign-off is recorded. Who settles a disagreement is not written anywhere. |
+| Whether to accept the contract as drafted | It is a proposal. The client design's milestone M0 counts it agreed when "Leads and Backend owner sign off"; no sign-off is recorded. Who settles a disagreement is not written anywhere. |
 | One engine or two | Current design: the laptop engine is the authority and the headset has a fallback engine. The repository owner has flagged, but not decided, a simpler alternative to raise with the mission leads: the headset engine is always in charge and the laptop receives procedure state. Most of the contract's complexity (section 6, and three of the eight open points in section 8) is the two-engine handover. |
 | Where cautions and warnings are computed | undecided, and no document names who decides. The proposal names no machine. The client design computes alerts on the headset (`AlertService`, not written) "wherever suit telemetry reaches the headset". The proposal's schedule has "Caution and warning alerts" in the UI column (sprint 3). `alert.*` is reserved for UI and empty. `state.mission` carries the `suit` and `error` groups to the headset. No document puts alert computation on the backend, and none rules it out. |
 | Suit telemetry source | undecided until NASA answers question 1. |

@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file holds only what is specific to the headset client. Owner: Henry He.
 
-Abbreviations: TSS (NASA's Telemetry Stream Server), UIA (Umbilical Interface Assembly, the airlock switch panel), DCU (Display and Control Unit, the switch unit on the suit's chest), MVVM (Model-View-ViewModel), MRTK3 (Mixed Reality Toolkit 3), UWP (Universal Windows Platform), EV (the crew member on the spacewalk).
+Terms such as TSS, UIA, DCU, EV and MRTK3 are in the root glossary. Others used here: MVVM (Model-View-ViewModel), UWP (Universal Windows Platform, the HoloLens app type).
 
 How statements are marked: "verified" was run for this file on 2026-12-04 under the .NET SDK 8.0 on Linux; "document" is stated in a design document and not built; "never run" has not been tried anywhere.
 
@@ -14,7 +14,7 @@ Unity package `com.lunarlions.suits.client` (version 0.1.0, Unity 2022.3), one a
 |---|---|---|
 | `Runtime/Tss/` | `Suits.Core.Tss` | `PacketCodec`, `TssPacket`, `TssRequests` (Subscribe, Unsubscribe); raw parsers `UiaRaw`, `DcuRaw`, `SsuTelemetry`, `SpmTelemetry`; `SwitchMapper`; `ITssTransport` and `UdpTssTransport`; `TssLink` |
 | `Runtime/Mission/` | `Suits.Core.Mission` | Normalized state classes (`UiaState`, `DcuState`, `SuitState`, `ErrorState`, `EvaState`), the `MissionState` store, `FieldValue`, `TssMissionFeed` |
-| `Tests/Editor/` | `Suits.Core.Tests` | NUnit tests, one fixture per class, plus `FakeTransport` and `Hex` helpers |
+| `Tests/Editor/` | `Suits.Core.Tests` | NUnit tests, 14 fixtures, plus `FakeTransport` and `Hex` helpers |
 | `dotnet/` | | Project files that build and test the same sources without Unity |
 
 - Verified: `dotnet test client/dotnet/Suits.Client.sln` passes 379 tests. Three more are explicit integration tests against a real TSS and are skipped in a normal run.
@@ -83,7 +83,7 @@ Milestone M1 (Dec 13, 2026) is: egress in the Mac editor on the headset engine f
 | Piece | Assembly | Specified in |
 |---|---|---|
 | `IMissionState` and `MissionSnapshot` (`MissionState.Current` is to be added) | `Suits.Core` | [client-api.md](../docs/client-api.md), sections 1 and 4 |
-| Procedure definition classes, loader and canonical-JSON hash | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 4.3 and 5; [procedure.schema.json](../procedures/procedure.schema.json) |
+| Procedure definition classes, loader and canonical-JSON hash | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 4.3 and 5; [procedure.schema.json](../procedures/procedure.schema.json). A computed hash of `egress.json` to compare against: [backend/AGENTS.md](../backend/AGENTS.md), section 6. |
 | Headset engine: step evaluation, hold, deviation, commands. Built first so the client does not wait on the backend. | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 4.4 and 5 |
 | Mock mission feed (`MissionSource.Mock` already exists) | `Suits.Core` | [ui-client-design.md](../docs/ui-client-design.md), sections 5 and 7; rates for a mock in [tss-reference.md](../docs/tss-reference.md), section 4 |
 | `ProcedureSession`: follows `procedure.state`, sends commands, owns takeover and return | `Suits.Core` | [client-api.md](../docs/client-api.md), section 1; [contract](../docs/headset-backend-contract.md), sections 4.3 to 6 |
@@ -96,10 +96,11 @@ Milestone M1 (Dec 13, 2026) is: egress in the Mac editor on the headset engine f
 
 Things that are open and shape this work ([decisions.md](../docs/context/decisions.md)):
 
-- The contract is a proposal. Sections 4.4 and 5 (engine rules) are needed by a headset engine in any outcome. Section 6 (takeover and return between two engines) is the part the undecided, simpler alternative is aimed at. Suggestion: build the engine and the follower path before the handover.
+- The contract is a proposal, and it has gaps a first reader found ([backend/AGENTS.md](../backend/AGENTS.md), section 3). Sections 4.4 and 5 (engine rules) are needed by a headset engine in any outcome. Section 6 (takeover and return between two engines) is the part the undecided, simpler alternative is aimed at. Suggestion: build the engine and the follower path before the handover.
 - Where the Unity project lives is undecided, so no folder exists for Unity-dependent code.
 - The design plans Newtonsoft JSON for parsing. Whether it works in the headset build is an open check.
 - Milestones M1 to M3 have no owner assigned.
+- NASA's TSS moved to commit `0fa19a4` on 2026-12-03. On a build of it DCU byte 0 follows `dcu.batt` and SPM telemetry is 32 bytes (measured 2026-12-04). `SpmTelemetry` already accepts 31 and 32 bytes. `SwitchMapper.BatteryByteTrusted` still defaults to false, which stays correct until NASA says which value means UMB (question 5). The codec and link have not been run against that build. Details: [decisions.md, section 5](../docs/context/decisions.md#5-corrections-waiting-on-the-existing-documents).
 
 ## 6. Never run
 
@@ -123,7 +124,7 @@ Source files:
 
 - One top-level type per file, and the file is named after the type. Small enums get their own file (`OnOff.cs`, `PriSec.cs`). A private nested helper class is allowed (`MissionState.Slot`).
 - The namespace follows the folder: `Runtime/Tss` is `Suits.Core.Tss`, `Runtime/Mission` is `Suits.Core.Mission`. The shared interfaces of client-api.md are declared in `Suits.Core`.
-- Classes are `sealed`; codecs and helpers are `static`. State classes are immutable and implement `IEquatable<T>`.
+- Runtime classes are `sealed`; codecs and helpers are `static`. State classes are immutable and implement `IEquatable<T>`.
 - Private fields are `_camelCase`. Constants and static readonly fields are `PascalCase`.
 - Explicit types and block bodies throughout: the code uses no `var`, no expression-bodied members, no `?.`, and no interpolated strings. Events are raised through a local copy and a null check.
 - XML doc comments (`///`) on every public type and member, with `<param>`, `<returns>` and `<exception>`. A type's summary states its threading and time rules where it has any. Comments say why and name the TSS behaviour they guard against.
@@ -132,7 +133,7 @@ Source files:
 
 Tests:
 
-- One fixture per class, named `<Type>Tests`, in `Suits.Core.Tests`. Shared helpers are `internal` classes in their own files.
+- One fixture per type or topic under test, named `<Subject>Tests` (`TssLinkTests`, `MissionFieldTests`), in `Suits.Core.Tests`. Fixture classes are `public class`. Shared helpers are `internal` classes in their own files.
 - One test per behaviour, named `Subject_ExpectedBehaviour` (`FirstTick_SubscribesToDcuAndUia`, `Apply_OlderMeasurementFromAnotherSourceIsIgnored`). Variants of one behaviour use `[TestCase]`.
 - Assertions use the constraint form, `Assert.That(actual, Is.EqualTo(expected))`.
 - Packet tests use the verified hex vectors of [tss-reference.md](../docs/tss-reference.md), section 2, not the examples in NASA's README.

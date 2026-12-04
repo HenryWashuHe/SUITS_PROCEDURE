@@ -91,7 +91,7 @@ Run TSS locally and drive it without hardware: [backend/AGENTS.md](backend/AGENT
 - **Measured on a locally built TSS** (commit `7dfc42b`): every fact marked "measured" in [docs/tss-reference.md](docs/tss-reference.md). The rest of that page was read in NASA's C source.
 - **Tested:** the client core. 379 unit tests pass under `dotnet` (re-run 2026-12-04), and its three integration tests passed against a real TSS (owner's run). `procedures/egress.json` validates against its schema.
 - **Never run:** importing `client/` into Unity; UDP and WebSocket sockets on the HoloLens; hand tracking with gloves. No document records a camera capture on the headset either.
-- **Not written:** the backend, computer vision, any procedure engine, any mock of TSS or of mission data, the WebSocket link, view models, the UI kit, and the conformance cases the contract plans in `procedures/tests/`. The repository has no CI, no license file and no contributing guide.
+- **Not written:** the backend, computer vision, any procedure engine, any mock of TSS or of mission data, the WebSocket link, view models, the UI kit, and the conformance cases the contract plans in `procedures/tests/`. The repository has no continuous integration (CI), no license file and no contributing guide.
 - **Proposal, not agreed:** the message contract, and the two-engine design (laptop engine as authority, headset engine as fallback). A simpler alternative is flagged and undecided; see [decisions.md](docs/context/decisions.md).
 
 ## 7. Glossary

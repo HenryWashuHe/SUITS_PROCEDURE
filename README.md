@@ -6,18 +6,18 @@ Design documents, procedure data and code for the procedure system, one folder p
 
 | Document | What it is |
 |---|---|
+| [AGENTS.md](AGENTS.md) | Read this first. Project context for coding agents and new team members: the three machines, repository map, reading lists per role, ground rules, commands, status. Each module folder has its own: [client/AGENTS.md](client/AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [computer-vision/AGENTS.md](computer-vision/AGENTS.md). The `CLAUDE.md` files only point to them. |
 | [docs/ui-client-design.md](docs/ui-client-design.md) | Technical design document for the HoloLens client, in the team template. This is the text for the UI/Client tab of the shared Design Docs file. |
-| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four cases (nominal and three failures) and step-through data flows. Private until its owner shares it; the image in the design document shows the same structure. |
 | [docs/client-api.md](docs/client-api.md) | The shared C# interfaces of the client and how another subteam's feature plugs in. |
 | [docs/ui-kit.md](docs/ui-kit.md) | Reusable headset parts (pinch, finger press, voice, panels, dialogs) and how to build each with MRTK3. |
 | [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |
 | [docs/tss-reference.md](docs/tss-reference.md) | What NASA's telemetry server does, read from its source and checked by running it. |
 | [docs/nasa-questions.md](docs/nasa-questions.md) | Questions for the NASA SUITS tech team, for the mission leads to send. |
-| [AGENTS.md](AGENTS.md) | Project context for coding agents and new team members: the three machines, repository map, reading lists per role, ground rules, commands, status. Each module folder has its own: [client/AGENTS.md](client/AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [computer-vision/AGENTS.md](computer-vision/AGENTS.md). The `CLAUDE.md` files only point to them. |
 | [docs/context/mission.md](docs/context/mission.md) | NASA's FY27 scenario and every requirement. |
 | [docs/context/proposal.md](docs/context/proposal.md) | What the team proposed to NASA, per area, and the sprint schedule. |
 | [docs/context/team-workflow.md](docs/context/team-workflow.md) | Development setup, git rules and the design-document process. |
-| [docs/context/decisions.md](docs/context/decisions.md) | What is decided, what is open and who decides, and the milestones. |
+| [docs/context/decisions.md](docs/context/decisions.md) | What is decided, what is open and who decides, the milestones, and corrections waiting on the documents above. |
+| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four cases (nominal and three failures) and step-through data flows. Private: it opens only for people its owner has shared it with. the image in the design document shows the same structure. |
 
 ## Procedure data
 
@@ -39,11 +39,11 @@ One folder per module, matching the three tabs of the team's Design Docs file.
 | Folder | Module | What is in it |
 |---|---|---|
 | [client/](client/README.md) | Client and UI (headset) | Unity package with the client core and its tests: the TSS link and the mission state store, in plain C# that also builds and tests with the `dotnet` SDK. |
-| [backend/](backend/README.md) | Backend and API (laptop) | Empty. For the server the headset connects to, the laptop's TSS link and the procedure engine. |
-| [computer-vision/](computer-vision/README.md) | Computer vision (laptop) | Empty. For finding the UIA panel and the switch a step needs. |
+| [backend/](backend/README.md) | Backend and API (laptop) | No code yet. For the server the headset connects to, the laptop's TSS link and the procedure engine. Context for its owner: [backend/AGENTS.md](backend/AGENTS.md). |
+| [computer-vision/](computer-vision/README.md) | Computer vision (a laptop, per the proposal) | No code yet. For finding the UIA panel and the switch a step needs. Context for its owner: [computer-vision/AGENTS.md](computer-vision/AGENTS.md). |
 
 Shared by all three: [docs/](docs/) and the procedure data in [procedures/](procedures/).
 
 ## Status
 
-Draft for design review. The client core exists; the procedure engine, the link to the laptop, view models and the UI kit are not written yet.
+Draft for design review. The client core exists; the backend, computer vision, any procedure engine, the link to the laptop, view models and the UI kit are not written yet. The message contract is a proposal for the backend owner to accept or change.
