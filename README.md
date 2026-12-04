@@ -1,6 +1,6 @@
 # SUITS_PROCEDURE
 
-Design documents, procedure data and client core code for the HoloLens client, from the Procedures subteam of Lunar Lions (Columbia Space Initiative), NASA SUITS 2026-27.
+Design documents, procedure data and code for the procedure system, one folder per module, from the Procedures subteam of Lunar Lions (Columbia Space Initiative), NASA SUITS 2026-27.
 
 ## Start here
 
@@ -27,11 +27,17 @@ Check a procedure file against the schema:
 python3 -c "import json, jsonschema; jsonschema.validate(json.load(open('procedures/egress.json')), json.load(open('procedures/procedure.schema.json')))"
 ```
 
-## Client code
+## Modules
 
-| Folder | What it is |
-|---|---|
-| [client/](client/README.md) | Unity package with the client core and its tests: the TSS link and the mission state store, in plain C# that also builds and tests with the `dotnet` SDK. |
+One folder per module, matching the three tabs of the team's Design Docs file.
+
+| Folder | Module | What is in it |
+|---|---|---|
+| [client/](client/README.md) | Client and UI (headset) | Unity package with the client core and its tests: the TSS link and the mission state store, in plain C# that also builds and tests with the `dotnet` SDK. |
+| [backend/](backend/README.md) | Backend and API (laptop) | Empty. For the server the headset connects to, the laptop's TSS link and the procedure engine. |
+| [computer-vision/](computer-vision/README.md) | Computer vision (laptop) | Empty. For finding the UIA panel and the switch a step needs. |
+
+Shared by all three: [docs/](docs/) and the procedure data in [procedures/](procedures/).
 
 ## Status
 
