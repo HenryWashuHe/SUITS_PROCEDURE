@@ -24,10 +24,10 @@ Context for coding agents and new team members. It is loaded at the start of eve
 | [backend/](backend/AGENTS.md) | Laptop backend | To assign | No code |
 | [computer-vision/](computer-vision/AGENTS.md) | Computer vision | To assign | No code |
 | [procedures/](procedures/) | `egress.json` (26 steps) and `procedure.schema.json` | Shared. Written by the Procedures subteam (lead: Henry He). | Data, validates |
-| [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Messages between headset and laptop | Henry He | Proposal for the backend owner to accept or change |
-| [docs/tss-reference.md](docs/tss-reference.md) | What TSS does, from NASA's C source and from running it | Procedures subteam | Checked against TSS commit `7dfc42b` |
-| [docs/ui-client-design.md](docs/ui-client-design.md), [client-api.md](docs/client-api.md), [ui-kit.md](docs/ui-kit.md) | Client design document, shared C# interfaces, reusable headset parts | Henry He | Draft for design review |
-| [docs/nasa-questions.md](docs/nasa-questions.md) | 17 questions for NASA, with what was found | Mission leads send them | Not answered |
+| [docs/backend/headset-backend-contract.md](docs/backend/headset-backend-contract.md) | Messages between headset and laptop | Henry He | Proposal for the backend owner to accept or change |
+| [docs/shared/tss-reference.md](docs/shared/tss-reference.md) | What TSS does, from NASA's C source and from running it | Procedures subteam | Checked against TSS commit `7dfc42b` |
+| [docs/client/ui-client-design.md](docs/client/ui-client-design.md), [client-api.md](docs/client/client-api.md), [ui-kit.md](docs/client/ui-kit.md) | Client design document, shared C# interfaces, reusable headset parts | Henry He | Draft for design review |
+| [docs/shared/nasa-questions.md](docs/shared/nasa-questions.md) | 17 questions for NASA, with what was found | Mission leads send them | Not answered |
 | [docs/context/](docs/context/) | Background: [mission.md](docs/context/mission.md), [proposal.md](docs/context/proposal.md), [team-workflow.md](docs/context/team-workflow.md), [decisions.md](docs/context/decisions.md) | Shared | Summaries of the source documents |
 
 ## 3. Read this first
@@ -35,8 +35,8 @@ Context for coding agents and new team members. It is loaded at the start of eve
 Backend:
 
 1. [backend/AGENTS.md](backend/AGENTS.md): module context, and how to run TSS locally.
-2. [docs/headset-backend-contract.md](docs/headset-backend-contract.md): the proposed messages, which the backend owner may accept or change.
-3. [docs/tss-reference.md](docs/tss-reference.md): the TSS protocol and its defects, checked against NASA's source.
+2. [docs/backend/headset-backend-contract.md](docs/backend/headset-backend-contract.md): the proposed messages, which the backend owner may accept or change.
+3. [docs/shared/tss-reference.md](docs/shared/tss-reference.md): the TSS protocol and its defects, checked against NASA's source.
 4. [procedures/egress.json](procedures/egress.json) and its [schema](procedures/procedure.schema.json): the data a procedure engine runs.
 5. [docs/context/proposal.md](docs/context/proposal.md#3-backend-every-commitment), section 3: what the team told NASA the backend does.
 6. [docs/context/decisions.md](docs/context/decisions.md): what is decided and what is the backend owner's to decide.
@@ -46,26 +46,26 @@ Computer vision:
 1. [computer-vision/AGENTS.md](computer-vision/AGENTS.md): module context.
 2. [docs/context/proposal.md](docs/context/proposal.md#4-computer-vision-every-commitment), section 4: what the team told NASA computer vision does.
 3. [docs/context/mission.md](docs/context/mission.md): NASA's scenario, requirements and test conditions.
-4. [docs/headset-backend-contract.md](docs/headset-backend-contract.md#3-envelope), section 3: the message envelope and the reserved `cv.*` namespace, whose messages are the computer vision owner's to define.
+4. [docs/backend/headset-backend-contract.md](docs/backend/headset-backend-contract.md#3-envelope), section 3: the message envelope and the reserved `cv.*` namespace, whose messages are the computer vision owner's to define.
 5. [procedures/egress.json](procedures/egress.json): each switch step has a `target` (device, control, position), the switch to find.
-6. [docs/tss-reference.md](docs/tss-reference.md#7-nasa-documents-inside-the-tss-repository), section 7: what NASA's photos show of the UIA and DCU, and where they disagree with TSS.
+6. [docs/shared/tss-reference.md](docs/shared/tss-reference.md#7-nasa-documents-inside-the-tss-repository), section 7: what NASA's photos show of the UIA and DCU, and where they disagree with TSS.
 
 Client:
 
 1. [client/AGENTS.md](client/AGENTS.md): layering rules, conventions and what comes next.
 2. [client/README.md](client/README.md): what the core does, how to test it, what has never been run.
-3. [docs/ui-client-design.md](docs/ui-client-design.md): architecture, acceptance criteria and milestones.
-4. [docs/client-api.md](docs/client-api.md): the six shared interfaces and how a feature plugs in.
-5. [docs/ui-kit.md](docs/ui-kit.md): the reusable headset parts and the MRTK3 facts behind them.
-6. [docs/headset-backend-contract.md](docs/headset-backend-contract.md): the messages the client sends and receives.
+3. [docs/client/ui-client-design.md](docs/client/ui-client-design.md): architecture, acceptance criteria and milestones.
+4. [docs/client/client-api.md](docs/client/client-api.md): the six shared interfaces and how a feature plugs in.
+5. [docs/client/ui-kit.md](docs/client/ui-kit.md): the reusable headset parts and the MRTK3 facts behind them.
+6. [docs/backend/headset-backend-contract.md](docs/backend/headset-backend-contract.md): the messages the client sends and receives.
 
 ## 4. Ground rules
 
 - **Ownership.** Work in your module's folder. How `backend/` and `computer-vision/` are built inside (language, framework, layout) is their owners' decision; nothing in this repository prescribes it.
-- **Shared files.** `docs/headset-backend-contract.md` and `procedures/*` change only by pull request with the client owner's review. Git and design-review process: [docs/context/team-workflow.md](docs/context/team-workflow.md).
+- **Shared files.** `docs/backend/headset-backend-contract.md` and `procedures/*` change only by pull request with the client owner's review. Git and design-review process: [docs/context/team-workflow.md](docs/context/team-workflow.md).
 - **Procedures are data.** Steps and thresholds live in `procedures/*.json`, checked by the JSON Schema. No engine hard-codes a step.
-- **TSS facts come from [docs/tss-reference.md](docs/tss-reference.md)**, not from NASA's README where the two differ. Two of the README's example packets are invalid and it contradicts itself on switch polarity.
-- **TSS writes and HTTP posts are for test scripts only, never the app.** Some requests crash TSS: read [tss-reference.md, section 5](docs/tss-reference.md#5-other-interfaces) before sending anything but Subscribe.
+- **TSS facts come from [docs/shared/tss-reference.md](docs/shared/tss-reference.md)**, not from NASA's README where the two differ. Two of the README's example packets are invalid and it contradicts itself on switch polarity.
+- **TSS writes and HTTP posts are for test scripts only, never the app.** Some requests crash TSS: read [tss-reference.md, section 5](docs/shared/tss-reference.md#5-other-interfaces) before sending anything but Subscribe.
 - **`UNKNOWN`, missing or stale data is never a match.** It means "cannot verify". Example: the DCU battery byte is always 0 in the current TSS, so it is reported `UNKNOWN`, never `LOCAL`.
 - **Safety-critical checks do not go through an LLM (large language model).** The proposal states that safety-critical functions "run independently of the LLM" (part A) and that procedure completion conditions, telemetry thresholds and route feasibility "will not be evaluated by the LLM" (part D, AI Safety). NASA's mission description, section 2b: "Keep in mind hallucinations can impact your goals, so you need to establish guardrails for mission-critical aspects of your design." See [proposal.md, section 3](docs/context/proposal.md#3-backend-every-commitment).
 - **The repository is public.** No personal data (names other than the owner's, emails, phone numbers), no credentials, no NASA Test Week network details. Do not add the proposal PDF or the team's setup guide; summarize instead.
@@ -89,7 +89,7 @@ Run TSS locally and drive it without hardware: [backend/AGENTS.md](backend/AGENT
 
 ## 6. What is verified and what is not
 
-- **Measured on a locally built TSS** (commit `7dfc42b`): every fact marked "measured" in [docs/tss-reference.md](docs/tss-reference.md). The rest of that page was read in NASA's C source.
+- **Measured on a locally built TSS** (commit `7dfc42b`): every fact marked "measured" in [docs/shared/tss-reference.md](docs/shared/tss-reference.md). The rest of that page was read in NASA's C source.
 - **Tested:** the client core. 379 unit tests pass under `dotnet` (re-run 2026-12-04), and its three integration tests passed against a real TSS (owner's run). `procedures/egress.json` validates against its schema.
 - **Never run:** importing `client/` into Unity; UDP and WebSocket sockets on the HoloLens; hand tracking with gloves.
 - **Not written:** the backend, computer vision, any procedure engine, the WebSocket link, view models, the UI kit, the conformance cases the contract plans in `procedures/tests/`, and any CI.
@@ -115,5 +115,5 @@ Run TSS locally and drive it without hardware: [backend/AGENTS.md](backend/AGENT
 ## 8. Decisions and open questions
 
 - Decided, open, and the milestones: [docs/context/decisions.md](docs/context/decisions.md).
-- Questions waiting on NASA: [docs/nasa-questions.md](docs/nasa-questions.md). An unanswered question is not a fact. The client keeps each one behind a single setting, for example `SwitchMapper` for DCU polarity.
-- NASA marks TSS commit `7dfc42b` "not the final version". When NASA's repository changes, recheck [docs/tss-reference.md](docs/tss-reference.md) and correct it in the same pull request.
+- Questions waiting on NASA: [docs/shared/nasa-questions.md](docs/shared/nasa-questions.md). An unanswered question is not a fact. The client keeps each one behind a single setting, for example `SwitchMapper` for DCU polarity.
+- NASA marks TSS commit `7dfc42b` "not the final version". When NASA's repository changes, recheck [docs/shared/tss-reference.md](docs/shared/tss-reference.md) and correct it in the same pull request.

@@ -6,7 +6,7 @@ Owner: Henry He    Reviewers: mission leads, UI lead, Backend owner    Last upda
 
 Status: Draft    Code / task link: https://github.com/HenryWashuHe/SUITS_PROCEDURE
 
-Companion pages: [interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) (private until its owner shares it; the static image in section 3 shows the same structure), [client API](client-api.md), [UI kit](ui-kit.md), [headset ↔ backend contract](headset-backend-contract.md), [TSS reference](tss-reference.md), [questions for NASA](nasa-questions.md).
+Companion pages: [interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) (private until its owner shares it; the static image in section 3 shows the same structure), [client API](client-api.md), [UI kit](ui-kit.md), [headset ↔ backend contract](../backend/headset-backend-contract.md), [TSS reference](../shared/tss-reference.md), [questions for NASA](../shared/nasa-questions.md).
 
 ## 1. Overview & Problem
 
@@ -109,8 +109,8 @@ The headset does not change the payload-device subscription while the laptop is 
 **Interface / API:**
 
 - C# interfaces and feature installers: [client-api.md](client-api.md).
-- Messages: [headset-backend-contract.md](headset-backend-contract.md).
-- TSS packets: [tss-reference.md](tss-reference.md).
+- Messages: [headset-backend-contract.md](../backend/headset-backend-contract.md).
+- TSS packets: [tss-reference.md](../shared/tss-reference.md).
 
 **Failure behavior:**
 
@@ -251,10 +251,10 @@ Review notes: pending
 - [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB)
 - [Client API: shared interfaces and how a feature plugs in](client-api.md)
 - [UI kit: reusable parts and how to build them with MRTK3](ui-kit.md)
-- [Headset ↔ backend contract](headset-backend-contract.md)
-- [TSS reference](tss-reference.md) and [questions for NASA](nasa-questions.md)
-- [Egress procedure as data](../procedures/egress.json) and its [schema](../procedures/procedure.schema.json)
-- [Client core package](../client/README.md)
+- [Headset ↔ backend contract](../backend/headset-backend-contract.md)
+- [TSS reference](../shared/tss-reference.md) and [questions for NASA](../shared/nasa-questions.md)
+- [Egress procedure as data](../../procedures/egress.json) and its [schema](../../procedures/procedure.schema.json)
+- [Client core package](../../client/README.md)
 - NASA SUITS FY27 Mission Description; Lunar Lions proposal, sections B, D, E and F
 - TSS source: https://github.com/SUITS-Techteam/TSS2027
 - MRTK3 source: https://github.com/MixedRealityToolkit/MixedRealityToolkit-Unity

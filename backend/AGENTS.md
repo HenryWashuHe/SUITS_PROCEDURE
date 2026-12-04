@@ -6,7 +6,7 @@ How statements are marked here:
 
 | Mark | Meaning |
 |---|---|
-| measured | Observed on a locally built TSS, either in [docs/tss-reference.md](../docs/tss-reference.md) or again for this file on 2026-12-04 (section 5). |
+| measured | Observed on a locally built TSS, either in [docs/shared/tss-reference.md](../docs/shared/tss-reference.md) or again for this file on 2026-12-04 (section 5). |
 | source | Read in NASA's C code, not run. |
 | document | Stated in a document only. |
 | proposal | A draft from the client owner that the backend owner may accept or change. |
@@ -52,16 +52,16 @@ Where the proposal no longer holds (source, measured): it says the backend retri
 
 | Thing | Where defined | State |
 |---|---|---|
-| Headset to backend message contract, v1 draft | [docs/headset-backend-contract.md](../docs/headset-backend-contract.md) | proposal |
+| Headset to backend message contract, v1 draft | [docs/backend/headset-backend-contract.md](../docs/backend/headset-backend-contract.md) | proposal |
 | Egress procedure, 26 steps | [procedures/egress.json](../procedures/egress.json) | data; validates against the schema (re-checked 2026-12-04) |
 | Procedure file format | [procedures/procedure.schema.json](../procedures/procedure.schema.json), JSON Schema draft 2020-12 | data |
-| How a step is evaluated, how a deviation is found | Contract [section 5](../docs/headset-backend-contract.md#5-procedure-definitions) | proposal |
-| Lint rules the schema cannot express | Contract [section 7](../docs/headset-backend-contract.md#7-conformance-tests) | proposal; no lint code exists |
+| How a step is evaluated, how a deviation is found | Contract [section 5](../docs/backend/headset-backend-contract.md#5-procedure-definitions) | proposal |
+| Lint rules the schema cannot express | Contract [section 7](../docs/backend/headset-backend-contract.md#7-conformance-tests) | proposal; no lint code exists |
 | Shared conformance cases, `procedures/tests/` | Contract section 7 | does not exist yet |
-| Normalized state names (`uia.*`, `dcu.*`, `suit.*`, `error.*`, `eva.*`) | Contract section 4.2; TSS mapping in [docs/tss-reference.md](../docs/tss-reference.md#3-uia-and-dcu-data) | names: proposal; mapping to TSS bytes: measured |
-| TSS behaviour | [docs/tss-reference.md](../docs/tss-reference.md) | measured where marked, otherwise source |
+| Normalized state names (`uia.*`, `dcu.*`, `suit.*`, `error.*`, `eva.*`) | Contract section 4.2; TSS mapping in [docs/shared/tss-reference.md](../docs/shared/tss-reference.md#3-uia-and-dcu-data) | names: proposal; mapping to TSS bytes: measured |
+| TSS behaviour | [docs/shared/tss-reference.md](../docs/shared/tss-reference.md) | measured where marked, otherwise source |
 | Headset client core in C#: TSS codec, TSS link, mission state | [client/](../client/README.md) | 379 unit tests and integration tests against a real TSS pass, per the repository owner; not re-run for this file. Not yet imported into Unity. |
-| The client's view of the backend link, `IBackendLink` | [docs/client-api.md](../docs/client-api.md) | interface designed, class not written |
+| The client's view of the backend link, `IBackendLink` | [docs/client/client-api.md](../docs/client/client-api.md) | interface designed, class not written |
 
 ### What a backend must do to satisfy the contract as drafted
 
@@ -79,7 +79,7 @@ Section numbers are those of the contract.
 10. Evaluate steps and deviations as section 5 says (below).
 11. Follow the handover rules of section 6 (below).
 
-Handover in one paragraph (6). The laptop engine is the authority while the headset can reach it and the laptop reads TSS. When the laptop has heard nothing from the headset for `timeout_ms`, it stops advancing and keeps its state. The headset runs its own engine when it hears nothing for `timeout_ms`, when `state.mission` shows a `tss.link` other than `streaming` for `timeout_ms` while its own link is streaming, or when versions differ. On reconnect `sys.hello` may carry `resume`, the headset's state. While the headset has authority and the socket is open it sends `procedure.takeover` at the takeover, on every change and every 2 s. On `resume` or the first `procedure.takeover` the laptop stops its engine and sends no `procedure.state`. It adopts the headset's state only while its own `tss.link` is `streaming`: at once if it is, otherwise after it has been `streaming` for `timeout_ms`. To adopt, it continues from that state with `authority` `backend` and a new `engine_id`, and sends `procedure.state`. A `procedure.takeover` with a higher `rev` that arrives after adoption is adopted too, with another new `engine_id`. Without `resume`, the laptop resumes its own engine and sends `procedure.state` after `sys.welcome`. Several corner cases are listed as open in contract [section 8](../docs/headset-backend-contract.md#8-open-points).
+Handover in one paragraph (6). The laptop engine is the authority while the headset can reach it and the laptop reads TSS. When the laptop has heard nothing from the headset for `timeout_ms`, it stops advancing and keeps its state. The headset runs its own engine when it hears nothing for `timeout_ms`, when `state.mission` shows a `tss.link` other than `streaming` for `timeout_ms` while its own link is streaming, or when versions differ. On reconnect `sys.hello` may carry `resume`, the headset's state. While the headset has authority and the socket is open it sends `procedure.takeover` at the takeover, on every change and every 2 s. On `resume` or the first `procedure.takeover` the laptop stops its engine and sends no `procedure.state`. It adopts the headset's state only while its own `tss.link` is `streaming`: at once if it is, otherwise after it has been `streaming` for `timeout_ms`. To adopt, it continues from that state with `authority` `backend` and a new `engine_id`, and sends `procedure.state`. A `procedure.takeover` with a higher `rev` that arrives after adoption is adopted too, with another new `engine_id`. Without `resume`, the laptop resumes its own engine and sends `procedure.state` after `sys.welcome`. Several corner cases are listed as open in contract [section 8](../docs/backend/headset-backend-contract.md#8-open-points).
 
 ### How a step is evaluated (contract section 5)
 
@@ -119,7 +119,7 @@ Every switch can also be `UNKNOWN`. Procedure files use only these names, never 
 
 ## 4. TSS in practice for the laptop
 
-Full reference, with file and line numbers in NASA's source: [docs/tss-reference.md](../docs/tss-reference.md). TSS source: https://github.com/SUITS-Techteam/TSS2027, commit `7dfc42b`. NASA marks it "not the final version".
+Full reference, with file and line numbers in NASA's source: [docs/shared/tss-reference.md](../docs/shared/tss-reference.md). TSS source: https://github.com/SUITS-Techteam/TSS2027, commit `7dfc42b`. NASA marks it "not the final version".
 
 Decided by the repository owner: follow the stream protocol as NASA's C source implements it, not as its README describes it where the two differ.
 
@@ -156,7 +156,7 @@ All multi-byte fields are big-endian.
 
 ### Verified test packets
 
-Copied from [docs/tss-reference.md](../docs/tss-reference.md#2-stream-protocol-udp-14141). Timestamp `0x691B90A7` throughout. For this file each packet's length field and XOR checksum were recomputed on 2026-12-04 and all eight are correct. Do not use the example Subscribe and Ack packets in NASA's README: their length fields are wrong.
+Copied from [docs/shared/tss-reference.md](../docs/shared/tss-reference.md#2-stream-protocol-udp-14141). Timestamp `0x691B90A7` throughout. For this file each packet's length field and XOR checksum were recomputed on 2026-12-04 and all eight are correct. Do not use the example Subscribe and Ack packets in NASA's README: their length fields are wrong.
 
 | Packet | Hex |
 |---|---|
@@ -172,7 +172,7 @@ Copied from [docs/tss-reference.md](../docs/tss-reference.md#2-stream-protocol-u
 ### Where suit telemetry is
 
 - Suit telemetry, error flags, position and EVA status are not in the stream protocol. They are reachable only over the legacy interface or HTTP (measured).
-- NASA has not said which route teams may use: question 1 in [docs/nasa-questions.md](../docs/nasa-questions.md). The mission description also promises a Unity/Unreal plugin, and the TSS repository contains none (question 2).
+- NASA has not said which route teams may use: question 1 in [docs/shared/nasa-questions.md](../docs/shared/nasa-questions.md). The mission description also promises a Unity/Unreal plugin, and the TSS repository contains none (question 2).
 - Decided by the repository owner: do not commit to a transport for suit telemetry yet. Keep it behind one abstraction until NASA answers. On the client that abstraction is `ISuitTelemetrySource`.
 - Until then the contract expects `suit`, `error` and `eva` in `state.mission` to be `null` when the sender has no source (contract 4.2).
 - Cost of the legacy route: TSS answers one request per loop pass, about one reply every 1.1 s, so telemetry, errors and status take over 3 s per round (measured, in the reference).
@@ -189,7 +189,7 @@ Copied from [docs/tss-reference.md](../docs/tss-reference.md#2-stream-protocol-u
 | Switch values can arrive as numbers | A switch written over HTTP as `1` is stored as the number 1, not `true`. | in the reference, not marked measured there |
 | Several values sit outside NASA's ranges | For example `coolant_storage` 0 and `suit_pressure_oxy` 0, permanently. Range alerts would fire on this build. | measured |
 
-Details and more defects: reference sections [3](../docs/tss-reference.md#3-uia-and-dcu-data) and [4](../docs/tss-reference.md#4-suit-telemetry-and-the-simulation).
+Details and more defects: reference sections [3](../docs/shared/tss-reference.md#3-uia-and-dcu-data) and [4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation).
 
 ### Requests that can crash or corrupt TSS
 
@@ -402,7 +402,7 @@ Test ideas, not design. The numbers come from [procedures/egress.json](../proced
 | Wait steps (actor `HMD`) | `prep_o2.2`, `.6`, `.10`, `end_depress.1` | 4 | No. They read `suit.*`, which the stream does not carry, and the simulation ignores the switches. See the note below. |
 | Manual steps | `connect.1`, `end_depress.10` | 2 | Never. TSS has no field for the umbilical. The EV confirms. |
 
-Note on the wait steps. "Tanks < 10 psi" and "suit pressure = 4" never become true on this build. The two `>= 2950` conditions can be true just after the EVA is started, because the tanks start near 3000 psi and only drain (2997 psi measured 3 s after start). That is a pass that has nothing to do with the O2 switches, so it is not a verification. Rehearsing egress needs a mock mission feed. Rates for a mock are in reference [section 4](../docs/tss-reference.md#4-suit-telemetry-and-the-simulation).
+Note on the wait steps. "Tanks < 10 psi" and "suit pressure = 4" never become true on this build. The two `>= 2950` conditions can be true just after the EVA is started, because the tanks start near 3000 psi and only drain (2997 psi measured 3 s after start). That is a pass that has nothing to do with the O2 switches, so it is not a verification. Rehearsing egress needs a mock mission feed. Rates for a mock are in reference [section 4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation).
 
 What cannot be tested with physical hardware at all yet: in this build a physical BATT or COMM switch, or any of the four EV-1 UIA switches for EMU PWR, OXYGEN, WATER SUPPLY and WATER WASTE, cannot change what teams read (NASA question 10).
 
@@ -433,9 +433,9 @@ What cannot be tested with physical hardware at all yet: in this build a physica
 | Whether NASA allows two devices per team | Decided on our side: plan for both, laptop primary and headset with its own link as a fallback. It needs NASA's answer to question 3. |
 | Subteam structure | The repository owner intends to ask the mission leads to make TSS access and the API one shared module. Not decided. |
 | How the voice assistant and computer vision get procedure state inside the laptop | undecided; between the backend, AI and vision owners |
-| Open points of the contract | Contract [section 8](../docs/headset-backend-contract.md#8-open-points) |
+| Open points of the contract | Contract [section 8](../docs/backend/headset-backend-contract.md#8-open-points) |
 
-All decisions and open items: [docs/context/decisions.md](../docs/context/decisions.md). Questions for NASA: [docs/nasa-questions.md](../docs/nasa-questions.md).
+All decisions and open items: [docs/context/decisions.md](../docs/context/decisions.md). Questions for NASA: [docs/shared/nasa-questions.md](../docs/shared/nasa-questions.md).
 
 ## 8. Suggestions for a first week
 
@@ -450,7 +450,7 @@ Suggestions only. The backend owner decides.
 
 ## 9. What not to do
 
-- Do not change [docs/headset-backend-contract.md](../docs/headset-backend-contract.md) or `procedures/*.json` or the schema on your own. The headset code depends on them. Propose the change in a pull request and get the client owner's review.
+- Do not change [docs/backend/headset-backend-contract.md](../docs/backend/headset-backend-contract.md) or `procedures/*.json` or the schema on your own. The headset code depends on them. Propose the change in a pull request and get the client owner's review.
 - Do not hard-code procedure steps or thresholds in an engine. Procedures are data files; that is decided.
 - Do not write to TSS from the app, and do not send the requests listed as crashing in section 4.
 - Do not treat `UNKNOWN`, missing or stale values as a match.

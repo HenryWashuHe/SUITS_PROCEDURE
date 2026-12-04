@@ -6,13 +6,13 @@ Design documents, procedure data and code for the procedure system, one folder p
 
 | Document | What it is |
 |---|---|
-| [docs/ui-client-design.md](docs/ui-client-design.md) | Technical design document for the HoloLens client, in the team template. This is the text for the UI/Client tab of the shared Design Docs file. |
+| [docs/client/ui-client-design.md](docs/client/ui-client-design.md) | Technical design document for the HoloLens client, in the team template. This is the text for the UI/Client tab of the shared Design Docs file. |
 | [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four cases (nominal and three failures) and step-through data flows. Private until its owner shares it; the image in the design document shows the same structure. |
-| [docs/client-api.md](docs/client-api.md) | The shared C# interfaces of the client and how another subteam's feature plugs in. |
-| [docs/ui-kit.md](docs/ui-kit.md) | Reusable headset parts (pinch, finger press, voice, panels, dialogs) and how to build each with MRTK3. |
-| [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |
-| [docs/tss-reference.md](docs/tss-reference.md) | What NASA's telemetry server does, read from its source and checked by running it. |
-| [docs/nasa-questions.md](docs/nasa-questions.md) | Questions for the NASA SUITS tech team, for the mission leads to send. |
+| [docs/client/client-api.md](docs/client/client-api.md) | The shared C# interfaces of the client and how another subteam's feature plugs in. |
+| [docs/client/ui-kit.md](docs/client/ui-kit.md) | Reusable headset parts (pinch, finger press, voice, panels, dialogs) and how to build each with MRTK3. |
+| [docs/backend/headset-backend-contract.md](docs/backend/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |
+| [docs/shared/tss-reference.md](docs/shared/tss-reference.md) | What NASA's telemetry server does, read from its source and checked by running it. |
+| [docs/shared/nasa-questions.md](docs/shared/nasa-questions.md) | Questions for the NASA SUITS tech team, for the mission leads to send. |
 | [AGENTS.md](AGENTS.md) | Project context for coding agents and new team members: the three machines, repository map, reading lists per role, ground rules, commands, status. Each module folder has its own: [client/AGENTS.md](client/AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [computer-vision/AGENTS.md](computer-vision/AGENTS.md). The `CLAUDE.md` files only point to them. |
 | [docs/context/mission.md](docs/context/mission.md) | NASA's FY27 scenario and every requirement. |
 | [docs/context/proposal.md](docs/context/proposal.md) | What the team proposed to NASA, per area, and the sprint schedule. |

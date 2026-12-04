@@ -4,7 +4,7 @@ The first part of the HoloLens client: plain C# with no `UnityEngine` reference,
 
 This package covers the headset's own TSS link and the mission state store. It does not contain the procedure engine, view models, the WebSocket link to the laptop, or anything for the laptop backend.
 
-Design: [ui-client-design.md](../docs/ui-client-design.md). TSS behaviour: [tss-reference.md](../docs/tss-reference.md). Field names and values: [headset-backend-contract.md](../docs/headset-backend-contract.md), section 4.2.
+Design: [ui-client-design.md](../docs/client/ui-client-design.md). TSS behaviour: [tss-reference.md](../docs/shared/tss-reference.md). Field names and values: [headset-backend-contract.md](../docs/backend/headset-backend-contract.md), section 4.2.
 
 ## What is here
 

@@ -14,8 +14,8 @@ Source: setup guide, Overview.
 | Build owner | One or two people | Mac with a Windows 11 ARM VM (VMware Fusion), or a real Windows PC | Pulls `main`, builds the UWP ARM64 app, deploys it to the headset, shares app packages. |
 
 - Reason for the split: HoloLens 2 apps are UWP builds, and Unity's UWP build and the Visual Studio deploy step run only on Windows.
-- The team has one HoloLens 2. The client design calls it unreliable ([ui-client-design.md](../ui-client-design.md), section 9, risk 2). Plan on testing without it most of the time.
-- The Mac editor has no voice input ([ui-client-design.md](../ui-client-design.md), section 2). Simulator keys: [ui-kit.md](../ui-kit.md), section 6.
+- The team has one HoloLens 2. The client design calls it unreliable ([ui-client-design.md](../client/ui-client-design.md), section 9, risk 2). Plan on testing without it most of the time.
+- The Mac editor has no voice input ([ui-client-design.md](../client/ui-client-design.md), section 2). Simulator keys: [ui-kit.md](../client/ui-kit.md), section 6.
 - The laptop backend and CV do not need Unity. What machine and tools they need is their owners' decision.
 
 Status of the Windows VM path: the guide asks one build owner to pilot it with a blank MRTK scene before the team commits, and names a lab Windows PC or a teammate's Windows PC as fallbacks. No repository document records that the pilot passed. The client design, dated 2026-11-22, still lists the path to the device as unproven.
@@ -73,21 +73,21 @@ Source: setup guide, Parts 3 and 4. For build owners; others need only the facts
 
 - Build settings: UWP, ARM 64-bit, D3D Project, Release, minimum platform version 10.0.18362.0 or newer.
 - XR: OpenXR with the Microsoft HoloLens feature group on the UWP tab, and OpenXR on the Standalone tab so Mac Play mode keeps working. Interaction profiles: Eye Gaze and Microsoft Hand Interaction. Without the hand profiles, hands work in the editor and not on the device.
-- Capabilities named by the guide: Microphone, SpatialPerception, InternetClient, and PrivateNetworkClientServer if the app talks to a local server such as TSS. The UI kit lists the full set it needs ([ui-kit.md](../ui-kit.md), section 1).
+- Capabilities named by the guide: Microphone, SpatialPerception, InternetClient, and PrivateNetworkClientServer if the app talks to a local server such as TSS. The UI kit lists the full set it needs ([ui-kit.md](../client/ui-kit.md), section 1).
 - Deploy: Unity writes a Visual Studio solution. Visual Studio compiles it for ARM64 and pushes it to the headset over USB. The first deploy pairs with a PIN shown on the headset.
 - Sharing: a build owner creates a sideloading app package (`.msixbundle`). Anyone installs it from a Mac through the headset's Device Portal in a browser.
 - Network: the Mac and the headset must be on a network that allows device-to-device traffic. A phone hotspot works. Campus Wi-Fi often blocks it. A laptop program that the headset connects to is reached the same way, so the same limit applies.
-- Network: TSS identifies a device by its IP address. The laptop and the headset need different addresses, and two TSS clients on one machine take each other's telemetry ([tss-reference.md](../tss-reference.md), section 2, "Identity is the IP address").
+- Network: TSS identifies a device by its IP address. The laptop and the headset need different addresses, and two TSS clients on one machine take each other's telemetry ([tss-reference.md](../shared/tss-reference.md), section 2, "Identity is the IP address").
 
 Not verified on the device yet: importing `client/` into Unity, UDP and WebSocket sockets on the HoloLens, and hand tracking with gloves. The to-do list is in [client/README.md](../../client/README.md), "Not yet checked".
 
 ## 7. Design documents
 
-Source: the repository owner, and [ui-client-design.md](../ui-client-design.md), which follows the template.
+Source: the repository owner, and [ui-client-design.md](../client/ui-client-design.md), which follows the template.
 
 - The team keeps one shared Google Doc, "Design Docs", with three tabs: Computer Vision, Backend, UI/Client. Its link is not recorded in this repository; ask the mission leads.
 - Each tab is the same technical design template with nine sections.
-- [ui-client-design.md](../ui-client-design.md) is the text of the UI/Client tab. The Backend and Computer Vision tabs are still empty templates. Their owners fill them.
+- [ui-client-design.md](../client/ui-client-design.md) is the text of the UI/Client tab. The Backend and Computer Vision tabs are still empty templates. Their owners fill them.
 - A component goes through design review before major implementation. In the UI/Client document the review is milestone M0, ahead of the implementation milestones M1 to M3.
 
 The template, as used in the UI/Client document:
@@ -123,13 +123,13 @@ Source: [README.md](../../README.md), the module READMEs and the repository owne
 Boundaries that already exist:
 
 - The internals of `backend/` and `computer-vision/` are their owners' decisions. The client owner does not prescribe them.
-- [headset-backend-contract.md](../headset-backend-contract.md) is a proposal for the backend owner to accept or change. Its section 3 gives each subteam a message namespace of its own (`cv.*`, `aia.*`, `nav.*`, `geo.*`, and others).
+- [headset-backend-contract.md](../backend/headset-backend-contract.md) is a proposal for the backend owner to accept or change. Its section 3 gives each subteam a message namespace of its own (`cv.*`, `aia.*`, `nav.*`, `geo.*`, and others).
 - Visual design belongs to a separate UI design team. The client is MVVM (Model-View-ViewModel).
 - Procedures are data in `procedures/*.json`. No engine hard-codes steps.
 
 ## 9. Running this repository's checks
 
-There is no continuous integration in this repository yet (no workflow files). The contract plans conformance cases and a lint for later ([headset-backend-contract.md](../headset-backend-contract.md), section 7); `procedures/tests/` does not exist yet. Run the two checks below by hand. Both were run for this page on 2026-12-04 on Linux and passed.
+There is no continuous integration in this repository yet (no workflow files). The contract plans conformance cases and a lint for later ([headset-backend-contract.md](../backend/headset-backend-contract.md), section 7); `procedures/tests/` does not exist yet. Run the two checks below by hand. Both were run for this page on 2026-12-04 on Linux and passed.
 
 ### Procedure schema validation
 
@@ -166,7 +166,7 @@ TSS_HOST=192.168.1.20 dotnet test client/dotnet/Suits.Client.sln --filter Catego
 
 ### Running TSS locally
 
-TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `7dfc42b`). Build and run notes: [tss-reference.md](../tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
+TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `7dfc42b`). Build and run notes: [tss-reference.md](../shared/tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
 
 - TSS binds one network address and prints it. It does not answer on `localhost` unless the machine has no other IPv4 address.
 - Until a device is assigned to a group and a team on the TSS web page, every Subscribe is answered "not assigned".
@@ -179,11 +179,11 @@ Source: the proposal, part F (see [proposal.md](proposal.md), section 11).
 - Two-week sprints, with a sprint review that merges all subteams' work into one build.
 - A full-team meeting every Sunday, plus one meeting per subteam.
 - Progress is tracked in a shared spreadsheet, not in this repository.
-- NASA questions go through the mission leads ([nasa-questions.md](../nasa-questions.md)).
+- NASA questions go through the mission leads ([nasa-questions.md](../shared/nasa-questions.md)).
 
 ## 11. Undecided, and who decides
 
-Source: the repository owner and [ui-client-design.md](../ui-client-design.md), section 9.
+Source: the repository owner and [ui-client-design.md](../client/ui-client-design.md), section 9.
 
 | Open item | Who decides |
 |---|---|
