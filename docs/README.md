@@ -4,7 +4,7 @@ One folder per module, plus what all modules share.
 
 | Folder | Module | What is in it |
 |---|---|---|
-| [client/](client/) | Client and UI (headset) | [Design document](client/ui-client-design.md), [client API](client/client-api.md), [UI kit](client/ui-kit.md) |
+| [client/](client/) | Client and UI (headset) | [Client design document](client/ui-client-design.md), [constants strip and alerts design document](client/constants-and-alerts-design.md), [client API](client/client-api.md), [UI kit](client/ui-kit.md) |
 | [backend/](backend/) | Backend and API (laptop) | [Headset and backend message contract](backend/headset-backend-contract.md), a proposal for the backend owner. The backend design document is not written yet. |
 | [computer-vision/](computer-vision/) | Computer vision (laptop) | Nothing yet. The computer vision design document goes here. |
 | [shared/](shared/) | All modules | [TSS reference](shared/tss-reference.md), [questions for NASA](shared/nasa-questions.md) |
