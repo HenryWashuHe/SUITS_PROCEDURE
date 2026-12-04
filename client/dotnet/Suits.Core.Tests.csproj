@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the Unity package's EditMode tests outside Unity. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Suits.Core.Tests</AssemblyName>
+    <RootNamespace>Suits.Core.Tests</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Tests/Editor/**/*.cs" LinkBase="Tests" />
+  </ItemGroup>
+
+  <!--
+    NUnit 3.14 runs the tests here, but the Unity Test Framework ships NUnit 3.5: use only
+    NUnit 3.5 API in the tests (no Assert.Multiple, for example).
+    Suits.Core.Tests.UnityCheck.csproj compiles the same files against NUnit 3.5 to enforce it.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Suits.Core.csproj" />
+    <!-- Built first, never loaded: "dotnet test" then also fails when the Unity check does not compile. -->
+    <ProjectReference Include="Suits.Core.Tests.UnityCheck.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

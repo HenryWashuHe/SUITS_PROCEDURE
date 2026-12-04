@@ -11,6 +11,13 @@
     "version": { "type": "integer", "minimum": 1 },
     "title": { "type": "string" },
     "source": { "type": "string", "description": "Where the steps come from, for example a NASA document and page." },
+    "notes": { "type": "string", "description": "For developers. Not shown to the EV." },
+    "initial": {
+      "type": "object",
+      "description": "Expected position of each tracked control when the procedure starts, keyed by its path in normalized mission state. The engine uses it to report a control that is out of place (contract section 5).",
+      "propertyNames": { "pattern": "^(uia|dcu)\\.[a-z0-9_]+$" },
+      "additionalProperties": { "type": "string", "description": "A normalized value such as OFF, CLOSED or PRI." }
+    },
     "sections": {
       "type": "array",
       "minItems": 1,
@@ -36,9 +43,9 @@
         "actor": {
           "type": "string",
           "enum": ["UIA", "DCU", "UIA_AND_DCU", "HMD", "EV"],
-          "description": "Where the EV acts. HMD means the EV only watches the display."
+          "description": "Where the EV acts. HMD means the EV only watches the display. EV means an action on neither panel, such as walking or speaking."
         },
-        "instruction": { "type": "string", "description": "Text on the step card, in NASA's wording." },
+        "instruction": { "type": "string", "description": "Text on the step card, in NASA's wording. Spacing and dashes may be normalized." },
         "speak": { "type": "string", "description": "Text for text-to-speech when it should differ from the instruction." },
         "target": {
           "type": "object",
@@ -54,8 +61,8 @@
         "verify": { "$ref": "#/$defs/verify" },
         "watch": {
           "type": "array",
-          "description": "Fields to show live on the step card while the step is active.",
-          "items": { "type": "string" }
+          "description": "Fields to show live on the step card while the step is current. Each must be the field of one of the step's conditions.",
+          "items": { "type": "string", "pattern": "^(uia|dcu|suit|error|eva)\\.[a-z0-9_]+$" }
         },
         "notes": { "type": "string", "description": "For developers. Not shown to the EV." }
       }
@@ -80,12 +87,12 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "Conditions must hold continuously for this long. TSS updates about every 1.2 s, so values below 1500 mean one sample."
+          "description": "How long the conditions must stay true. The engine evaluates the step on each update of a mission-state group its conditions read; the hold is met when the conditions were true on every evaluation from a first one at t0 through one at or after t0 + hold_ms (contract section 5). 0 means one evaluation."
         },
         "manual_override": {
           "type": "boolean",
           "default": true,
-          "description": "Whether the EV may confirm an auto step by hand when the data is missing or stale."
+          "description": "Whether the EV may end an auto step by hand: confirm when the data is missing, stale or UNKNOWN, override when the data does not match."
         }
       },
       "if": { "properties": { "mode": { "const": "auto" } } },
@@ -96,7 +103,7 @@
       "required": ["field", "op", "value"],
       "additionalProperties": false,
       "properties": {
-        "field": { "type": "string", "description": "Path in normalized mission state, for example uia.emu_power or suit.oxy_pri_pressure." },
+        "field": { "type": "string", "pattern": "^(uia|dcu|suit|error|eva)\\.[a-z0-9_]+$", "description": "Path in normalized mission state, for example uia.emu_power or suit.oxy_pri_pressure." },
         "op": { "type": "string", "enum": ["==", "!=", "<", "<=", ">", ">=", "within"] },
         "value": { "type": ["string", "number", "boolean"] },
         "tolerance": { "type": "number", "minimum": 0, "description": "Used with within: passes when |field - value| <= tolerance." }

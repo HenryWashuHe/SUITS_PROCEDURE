@@ -1,0 +1,6 @@
+# dotnet build output of the client package (client/dotnet/Directory.Build.props
+# sends it to bin~/ and obj~/ so that Unity does not import it)
+client/dotnet/bin/
+client/dotnet/obj/
+client/dotnet/bin~/
+client/dotnet/obj~/

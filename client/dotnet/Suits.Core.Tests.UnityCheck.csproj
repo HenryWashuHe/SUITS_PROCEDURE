@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compile-only check, never run: builds the tests the way Unity will, as .NET Standard 2.1
+    against NUnit 3.5, the version the Unity Test Framework is based on. The solution build
+    fails here when a test uses a newer NUnit API or a .NET 8 API that Unity does not have.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Suits.Core.Tests.UnityCheck</AssemblyName>
+    <RootNamespace>Suits.Core.Tests</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- NUnit 3.5 has no .NET Standard build; its .NET Framework 4.5 build is enough to compile against. -->
+    <AssetTargetFallback>net45</AssetTargetFallback>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Tests/Editor/**/*.cs" LinkBase="Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Suits.Core.csproj" />
+  </ItemGroup>
+
+</Project>

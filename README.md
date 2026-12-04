@@ -1,13 +1,14 @@
 # SUITS_PROCEDURE
 
-Design documents and procedure data for the Procedures subteam of Lunar Lions (Columbia Space Initiative), NASA SUITS 2026-27.
+Design documents, procedure data and code for the procedure system, one folder per module, from the Procedures subteam of Lunar Lions (Columbia Space Initiative), NASA SUITS 2026-27.
 
 ## Start here
 
 | Document | What it is |
 |---|---|
 | [docs/ui-client-design.md](docs/ui-client-design.md) | Technical design document for the HoloLens client, in the team template. This is the text for the UI/Client tab of the shared Design Docs file. |
-| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: failure cases and step-through data flows. |
+| [Interactive architecture](https://claude.ai/artifact/HUXZp6LVz3fknU9sv4egEB) | The same architecture as a clickable diagram: four cases (nominal and three failures) and step-through data flows. Private until its owner shares it; the image in the design document shows the same structure. |
+| [docs/client-api.md](docs/client-api.md) | The shared C# interfaces of the client and how another subteam's feature plugs in. |
 | [docs/ui-kit.md](docs/ui-kit.md) | Reusable headset parts (pinch, finger press, voice, panels, dialogs) and how to build each with MRTK3. |
 | [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |
 | [docs/tss-reference.md](docs/tss-reference.md) | What NASA's telemetry server does, read from its source and checked by running it. |
@@ -26,6 +27,18 @@ Check a procedure file against the schema:
 python3 -c "import json, jsonschema; jsonschema.validate(json.load(open('procedures/egress.json')), json.load(open('procedures/procedure.schema.json')))"
 ```
 
+## Modules
+
+One folder per module, matching the three tabs of the team's Design Docs file.
+
+| Folder | Module | What is in it |
+|---|---|---|
+| [client/](client/README.md) | Client and UI (headset) | Unity package with the client core and its tests: the TSS link and the mission state store, in plain C# that also builds and tests with the `dotnet` SDK. |
+| [backend/](backend/README.md) | Backend and API (laptop) | Empty. For the server the headset connects to, the laptop's TSS link and the procedure engine. |
+| [computer-vision/](computer-vision/README.md) | Computer vision (laptop) | Empty. For finding the UIA panel and the switch a step needs. |
+
+Shared by all three: [docs/](docs/) and the procedure data in [procedures/](procedures/).
+
 ## Status
 
-Draft for design review. There is no client or engine code in this repository yet.
+Draft for design review. The client core exists; the procedure engine, the link to the laptop, view models and the UI kit are not written yet.
