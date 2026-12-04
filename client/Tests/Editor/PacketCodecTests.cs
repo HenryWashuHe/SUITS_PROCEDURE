@@ -9,7 +9,7 @@ namespace Suits.Core.Tests
     {
         private const uint Timestamp = 0x691B90A7;
 
-        // The verified packets of docs/tss-reference.md: hex, device ID, message code, data hex.
+        // The verified packets of docs/shared/tss-reference.md: hex, device ID, message code, data hex.
         private static readonly object[] VerifiedPackets =
         {
             new object[] { "691b90a7000d000f0001000244", 15, 1, "0002" },

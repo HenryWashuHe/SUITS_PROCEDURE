@@ -21,11 +21,11 @@ Unity package `com.lunarlions.suits.client` (version 0.1.0, Unity 2022.3), one a
 - Owner's run: the three integration tests passed against a locally built TSS.
 - The package has no `.meta` files yet and declares no package dependencies.
 
-Not in the package: the procedure engine, `ProcedureSession`, `BackendLink`, alert rules, view models, the six interfaces of [client-api.md](../docs/client-api.md), and anything that references Unity or MRTK3.
+Not in the package: the procedure engine, `ProcedureSession`, `BackendLink`, alert rules, view models, the six interfaces of [client-api.md](../docs/client/client-api.md), and anything that references Unity or MRTK3.
 
 ## 2. Layering rules
 
-From [ui-client-design.md](../docs/ui-client-design.md), section 3, and [client-api.md](../docs/client-api.md):
+From [ui-client-design.md](../docs/client/ui-client-design.md), section 3, and [client-api.md](../docs/client/client-api.md):
 
 | Layer | Lives in | May reference |
 |---|---|---|
@@ -38,7 +38,7 @@ From [ui-client-design.md](../docs/ui-client-design.md), section 3, and [client-
 - **NASA's byte meanings live in `SwitchMapper` only.** Raw types (`UiaRaw`, `DcuRaw`) carry bytes; state classes carry normalized positions with an `Unknown` value.
 - **Not known is never a match.** `FieldValue.IsKnown` is false for missing, stale or `UNKNOWN` data. Any new consumer checks it first.
 - **No singletons, no scene searches.** `AppRoot` builds everything and passes a `ClientContext` to feature installers (document: client-api.md, section 3).
-- Visual design is not decided here. Colours, type and layout come from the UI design team as theme tokens and prefab variants ([ui-kit.md](../docs/ui-kit.md), section 7).
+- Visual design is not decided here. Colours, type and layout come from the UI design team as theme tokens and prefab variants ([ui-kit.md](../docs/client/ui-kit.md), section 7).
 
 ## 3. Unity compatibility rules the build enforces
 
@@ -78,21 +78,21 @@ TSS_HOST=<address TSS prints at start> dotnet test client/dotnet/Suits.Client.sl
 
 ## 5. What comes next
 
-Milestone M1 (Dec 13, 2026) is: egress in the Mac editor on the headset engine from a mock mission feed, live UIA and DCU positions from a real TSS, and an alert banner from mock suit values ([ui-client-design.md](../docs/ui-client-design.md), section 8). None of the rows below is written.
+Milestone M1 (Dec 13, 2026) is: egress in the Mac editor on the headset engine from a mock mission feed, live UIA and DCU positions from a real TSS, and an alert banner from mock suit values ([ui-client-design.md](../docs/client/ui-client-design.md), section 8). None of the rows below is written.
 
 | Piece | Assembly | Specified in |
 |---|---|---|
-| `IMissionState` and `MissionSnapshot` (`MissionState.Current` is to be added) | `Suits.Core` | [client-api.md](../docs/client-api.md), sections 1 and 4 |
-| Procedure definition classes, loader and canonical-JSON hash | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 4.3 and 5; [procedure.schema.json](../procedures/procedure.schema.json) |
-| Headset engine: step evaluation, hold, deviation, commands. Built first so the client does not wait on the backend. | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 4.4 and 5 |
-| Mock mission feed (`MissionSource.Mock` already exists) | `Suits.Core` | [ui-client-design.md](../docs/ui-client-design.md), sections 5 and 7; rates for a mock in [tss-reference.md](../docs/tss-reference.md), section 4 |
-| `ProcedureSession`: follows `procedure.state`, sends commands, owns takeover and return | `Suits.Core` | [client-api.md](../docs/client-api.md), section 1; [contract](../docs/headset-backend-contract.md), sections 4.3 to 6 |
-| `AlertService` and `AlertRules` | `Suits.Core` | [ui-client-design.md](../docs/ui-client-design.md), section 2, item 4; ranges in [tss-reference.md](../docs/tss-reference.md), section 4 |
-| View models: `ProcedureViewModel`, `DcuMirrorViewModel`, `AlertsViewModel` | `Suits.Core` | [ui-client-design.md](../docs/ui-client-design.md), sections 3 and 7 |
-| `BackendLink` (WebSocket, hello and welcome, heartbeat, reconnect) | `Suits.Core` | [contract](../docs/headset-backend-contract.md), sections 2 to 4.1; [client-api.md](../docs/client-api.md), sections 2 and 4 |
-| `ISuitTelemetrySource` | `Suits.Core` | [tss-reference.md](../docs/tss-reference.md), section 1. Transport undecided until NASA answers question 1. |
-| UI kit, `ViewBase<T>`, `AppRoot`, `ClientContext`, voice and speech implementations | Unity assembly | [ui-kit.md](../docs/ui-kit.md); [client-api.md](../docs/client-api.md), sections 3 and 4 |
-| Conformance cases in `procedures/tests/` and the procedure lint | Shared | [contract](../docs/headset-backend-contract.md), section 7 |
+| `IMissionState` and `MissionSnapshot` (`MissionState.Current` is to be added) | `Suits.Core` | [client-api.md](../docs/client/client-api.md), sections 1 and 4 |
+| Procedure definition classes, loader and canonical-JSON hash | `Suits.Core` | [contract](../docs/backend/headset-backend-contract.md), sections 4.3 and 5; [procedure.schema.json](../procedures/procedure.schema.json) |
+| Headset engine: step evaluation, hold, deviation, commands. Built first so the client does not wait on the backend. | `Suits.Core` | [contract](../docs/backend/headset-backend-contract.md), sections 4.4 and 5 |
+| Mock mission feed (`MissionSource.Mock` already exists) | `Suits.Core` | [ui-client-design.md](../docs/client/ui-client-design.md), sections 5 and 7; rates for a mock in [tss-reference.md](../docs/shared/tss-reference.md), section 4 |
+| `ProcedureSession`: follows `procedure.state`, sends commands, owns takeover and return | `Suits.Core` | [client-api.md](../docs/client/client-api.md), section 1; [contract](../docs/backend/headset-backend-contract.md), sections 4.3 to 6 |
+| `AlertService` and `AlertRules` | `Suits.Core` | [ui-client-design.md](../docs/client/ui-client-design.md), section 2, item 4; ranges in [tss-reference.md](../docs/shared/tss-reference.md), section 4 |
+| View models: `ProcedureViewModel`, `DcuMirrorViewModel`, `AlertsViewModel` | `Suits.Core` | [ui-client-design.md](../docs/client/ui-client-design.md), sections 3 and 7 |
+| `BackendLink` (WebSocket, hello and welcome, heartbeat, reconnect) | `Suits.Core` | [contract](../docs/backend/headset-backend-contract.md), sections 2 to 4.1; [client-api.md](../docs/client/client-api.md), sections 2 and 4 |
+| `ISuitTelemetrySource` | `Suits.Core` | [tss-reference.md](../docs/shared/tss-reference.md), section 1. Transport undecided until NASA answers question 1. |
+| UI kit, `ViewBase<T>`, `AppRoot`, `ClientContext`, voice and speech implementations | Unity assembly | [ui-kit.md](../docs/client/ui-kit.md); [client-api.md](../docs/client/client-api.md), sections 3 and 4 |
+| Conformance cases in `procedures/tests/` and the procedure lint | Shared | [contract](../docs/backend/headset-backend-contract.md), section 7 |
 
 Things that are open and shape this work ([decisions.md](../docs/context/decisions.md)):
 
@@ -111,7 +111,7 @@ Things that are open and shape this work ([decisions.md](../docs/context/decisio
 | `UdpTssTransportTests` on Windows ("connection reset" after a send to a closed port; `Reopen()` while the receive thread waits) | Run on Linux under .NET 8 only |
 | A real app suspension and resume on the headset, with `Reopen()`, `Reset()`, `Clear()` | Never run. The tests imitate one. |
 | Hand tracking and pinch with gloves | Never run |
-| The code samples in [ui-kit.md](../docs/ui-kit.md) | Not compiled. Class and member names were confirmed in the MRTK3 source. |
+| The code samples in [ui-kit.md](../docs/client/ui-kit.md) | Not compiled. Class and member names were confirmed in the MRTK3 source. |
 
 Do not report any of these as working. The ordered list is in the README, "Not yet checked".
 
@@ -135,7 +135,7 @@ Tests:
 - One fixture per class, named `<Type>Tests`, in `Suits.Core.Tests`. Shared helpers are `internal` classes in their own files.
 - One test per behaviour, named `Subject_ExpectedBehaviour` (`FirstTick_SubscribesToDcuAndUia`, `Apply_OlderMeasurementFromAnotherSourceIsIgnored`). Variants of one behaviour use `[TestCase]`.
 - Assertions use the constraint form, `Assert.That(actual, Is.EqualTo(expected))`.
-- Packet tests use the verified hex vectors of [tss-reference.md](../docs/tss-reference.md), section 2, not the examples in NASA's README.
+- Packet tests use the verified hex vectors of [tss-reference.md](../docs/shared/tss-reference.md), section 2, not the examples in NASA's README.
 - No sleeps and no real time in tests of `Tick`-driven classes. The test passes time by hand (`_link.Tick(Seconds(100))`) and uses `FakeTransport` in place of a socket.
 - In a normal run only `UdpTssTransportTests` opens real sockets, on loopback. It waits on events with a timeout (`TimeoutMs`, 5000 ms); one helper polls every 10 ms until a port is free.
 - A test that needs a running TSS is `[Explicit]` with `[Category("Integration")]` or `[Category("IntegrationManual")]`, reads `TSS_HOST`, and only sends Subscribe.

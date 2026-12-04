@@ -7,7 +7,7 @@ How statements are marked here:
 | Mark | Meaning |
 |---|---|
 | seen | Read by the author of this file from an image, on 2026-12-04. Section 3 says which image. |
-| measured | Observed on a locally built TSS, as recorded in [docs/tss-reference.md](../docs/tss-reference.md). |
+| measured | Observed on a locally built TSS, as recorded in [docs/shared/tss-reference.md](../docs/shared/tss-reference.md). |
 | document | Stated in a document only: the proposal, NASA's mission description, or a repository document. |
 | proposal | A draft that its counterpart may accept or change. |
 | undecided | Nobody has decided. |
@@ -67,7 +67,7 @@ Images used, all NASA's:
 
 ### UIA toggles
 
-Ten toggles (seen in both images). TSS models six of them (measured, [docs/tss-reference.md](../docs/tss-reference.md#3-uia-and-dcu-data)). Every toggle has one label printed above the lever and one below. Order is left to right within each row.
+Ten toggles (seen in both images). TSS models six of them (measured, [docs/shared/tss-reference.md](../docs/shared/tss-reference.md#3-uia-and-dcu-data)). Every toggle has one label printed above the lever and one below. Order is left to right within each row.
 
 | Row | Label on the panel | Above / below | Side | TSS key | Normalized name |
 |---|---|---|---|---|---|
@@ -109,7 +109,7 @@ What could not be read from the images:
 - The gauge scale, beyond "PSI X 100" in the photo.
 - Any dimension. No source opened for this file gives the panel's size or the spacing of the switches, so a reference model needs a measurement or NASA's answer.
 
-Open question that changes the target: the scenario has two crews and the UIA has an EV-1 and an EV-2 side. Whether a team may be on the EV-2 side is question 8 in [docs/nasa-questions.md](../docs/nasa-questions.md).
+Open question that changes the target: the scenario has two crews and the UIA has an EV-1 and an EV-2 side. Whether a team may be on the EV-2 side is question 8 in [docs/shared/nasa-questions.md](../docs/shared/nasa-questions.md).
 
 The January test uses a cardboard mock-up of the UIA (proposal part E), not NASA's unit.
 
@@ -134,7 +134,7 @@ NASA's DCU photos and TSS disagree about the switches:
 | PUMP | OPEN / CLOSE | OPEN / CLOSE |
 | CO2 | PRI / SEC | Mission description: A / B. TSS web page: PRI / SEC. |
 
-Which DCU is used at Test Week is question 7 in [docs/nasa-questions.md](../docs/nasa-questions.md). For that reason the client draws its DCU mirror from a layout file, not from a fixed picture ([docs/ui-client-design.md](../docs/ui-client-design.md), section 2).
+Which DCU is used at Test Week is question 7 in [docs/shared/nasa-questions.md](../docs/shared/nasa-questions.md). For that reason the client draws its DCU mirror from a layout file, not from a fixed picture ([docs/client/ui-client-design.md](../docs/client/ui-client-design.md), section 2).
 
 What could not be established from the photos: which side is the wearer's left, which lever direction is "back", and which of the two BATT switches TSS would report.
 
@@ -178,12 +178,12 @@ Step ids are prefixed `egress.` in the file.
 | Umbilical (`actor` `UIA_AND_DCU`) | 2 manual steps | No target. TSS has no field for the umbilical. |
 
 - The egress procedure never targets `uia.water_supply` or `uia.water_waste`. They appear only in `initial`, so they can show up as a deviation.
-- This is NASA's sample procedure and is "subject to change as we approach Test Week" (mission description, section 2c). No ingress procedure is published yet. Expect the control list to change ([docs/tss-reference.md](../docs/tss-reference.md#7-nasa-documents-inside-the-tss-repository)).
+- This is NASA's sample procedure and is "subject to change as we approach Test Week" (mission description, section 2c). No ingress procedure is published yet. Expect the control list to change ([docs/shared/tss-reference.md](../docs/shared/tss-reference.md#7-nasa-documents-inside-the-tss-repository)).
 - On the laptop, how this module learns the current step from the procedure engine is undecided. When the headset has taken over the procedure, the laptop uses the headset's state for computer vision (contract section 6).
 
 ## 5. What vision gives back, and how
 
-What exists (proposal by the client owner, [docs/headset-backend-contract.md](../docs/headset-backend-contract.md)):
+What exists (proposal by the client owner, [docs/backend/headset-backend-contract.md](../docs/backend/headset-backend-contract.md)):
 
 - One WebSocket between headset and laptop. The laptop is the server. One JSON object per text frame (section 2).
 - Every message has the same envelope (section 3):
@@ -195,7 +195,7 @@ What exists (proposal by the client owner, [docs/headset-backend-contract.md](..
 - The namespace `cv.*` is reserved for Computer Vision. No `cv.*` message is defined. The shapes are the vision owner's to define, following section 3 (section 8, last row).
 - Rules that already apply to any new message (section 3): receivers ignore unknown types and unknown fields; adding a type or a field is not a breaking change; state messages are full snapshots, never deltas; ages are sent as `age_ms` measured by the sender, because the two clocks are not synchronized.
 - Binary WebSocket frames are "reserved for audio and camera data and are not defined" (section 2).
-- On the headset, a feature will receive its messages through `IBackendLink.Subscribe("cv.", handler)` ([docs/client-api.md](../docs/client-api.md)). The interface is designed; the class is not written.
+- On the headset, a feature will receive its messages through `IBackendLink.Subscribe("cv.", handler)` ([docs/client/client-api.md](../docs/client/client-api.md)). The interface is designed; the class is not written.
 
 What the client will need from a detection, in plain terms. The format is not defined here.
 
@@ -214,15 +214,15 @@ When the headset loses the laptop it runs standalone, and the vision highlight i
 | Constraint | Source | State |
 |---|---|---|
 | The HoloLens 2 cannot run the models on device in real time, so inference is on a laptop. | Proposal part B | document |
-| The app is a UWP ARM64 build (Unity 2022.3.62f2, MRTK3). Camera access needs the `WebCam` capability. | [docs/ui-client-design.md](../docs/ui-client-design.md) section 2; [docs/ui-kit.md](../docs/ui-kit.md) section 1 | document; not tried on the headset |
+| The app is a UWP ARM64 build (Unity 2022.3.62f2, MRTK3). Camera access needs the `WebCam` capability. | [docs/client/ui-client-design.md](../docs/client/ui-client-design.md) section 2; [docs/client/ui-kit.md](../docs/client/ui-kit.md) section 1 | document; not tried on the headset |
 | The team's setup guide lists the capabilities Microphone, SpatialPerception, InternetClient and PrivateNetworkClientServer. `WebCam` is not in that list. | Team setup guide, see [docs/context/team-workflow.md](../docs/context/team-workflow.md) | document |
 | UDP and WebSocket sockets have not been verified on the HoloLens. | [client/README.md](../client/README.md), "Not yet checked"; repository owner | not verified |
 | Test Week is in low light. "The testing will occur under low light conditions". | Mission description, section 2 | document |
 | EVs wear head-mounted flashlights, because the HoloLens cannot detect its surroundings in low light. | Proposal part B | document |
 | The team has one HoloLens 2. Everyone develops on a Mac in the Unity editor; one or two build owners build and deploy through a Windows 11 VM. | Proposal part F; team setup guide, see [docs/context/team-workflow.md](../docs/context/team-workflow.md) | document |
-| TSS sends switch state about every 1.2 s, so confirmation of a flip arrives up to 1.2 s after it. The client's budget from flip to step change is 2.0 s. | [docs/tss-reference.md](../docs/tss-reference.md#2-stream-protocol-udp-14141); [docs/ui-client-design.md](../docs/ui-client-design.md) section 4 | measured; budget is a design value |
-| The client's frame-rate budget is 60 fps, and its display view is 43° × 29°. | [docs/ui-client-design.md](../docs/ui-client-design.md) sections 2 and 4 | document |
-| The EV wears gloves. | [docs/ui-client-design.md](../docs/ui-client-design.md) section 2 | document; hand tracking with gloves is not verified |
+| TSS sends switch state about every 1.2 s, so confirmation of a flip arrives up to 1.2 s after it. The client's budget from flip to step change is 2.0 s. | [docs/shared/tss-reference.md](../docs/shared/tss-reference.md#2-stream-protocol-udp-14141); [docs/client/ui-client-design.md](../docs/client/ui-client-design.md) section 4 | measured; budget is a design value |
+| The client's frame-rate budget is 60 fps, and its display view is 43° × 29°. | [docs/client/ui-client-design.md](../docs/client/ui-client-design.md) sections 2 and 4 | document |
+| The EV wears gloves. | [docs/client/ui-client-design.md](../docs/client/ui-client-design.md) section 2 | document; hand tracking with gloves is not verified |
 | Speech-to-text (Whisper small, about 2 GB RAM) and the local LLM (Gemma4 26B-A4B, about 20 GB RAM at Q4) run on "a team laptop". The proposal does not say whether vision shares that machine. | Proposal part D, Appendix C | document |
 | The January 25 test panel is a cardboard mock-up. Test Week (May 16 to 20) uses NASA's UIA. | Proposal part E, Appendix D | document |
 | Visual design, including how the highlight looks, belongs to a separate UI design team. | Repository owner | decided |
@@ -258,7 +258,7 @@ Suggestions only. The vision owner decides.
 
 ## 9. What not to do without the client owner
 
-- Do not change the contract's transport or envelope (sections 2 and 3 of [docs/headset-backend-contract.md](../docs/headset-backend-contract.md)). Adding `cv.*` types is expected; propose them in a pull request.
+- Do not change the contract's transport or envelope (sections 2 and 3 of [docs/backend/headset-backend-contract.md](../docs/backend/headset-backend-contract.md)). Adding `cv.*` types is expected; propose them in a pull request.
 - Do not change `procedures/*.json` or the schema. The headset code and both engines depend on them. Propose changes in a pull request.
 - Do not let a detection mark a step complete. TSS decides that.
 - Do not commit photos that show people, contact details or the team roster. The repository is public.

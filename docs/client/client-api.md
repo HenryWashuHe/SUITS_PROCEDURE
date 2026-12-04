@@ -2,8 +2,8 @@
 
 For every subteam that adds a feature to the HoloLens client. A feature reaches mission data, the laptop backend, alerts, voice and speech through the six interfaces below. It opens no socket and calls no MRTK3 class.
 
-- Architecture: [ui-client-design.md](ui-client-design.md). Messages: [headset-backend-contract.md](headset-backend-contract.md). Kit parts: [ui-kit.md](ui-kit.md).
-- Status: names are final at design review. `MissionState` and `TssLink` exist in [`client/`](../client/README.md); the other classes are to be written.
+- Architecture: [ui-client-design.md](ui-client-design.md). Messages: [headset-backend-contract.md](../backend/headset-backend-contract.md). Kit parts: [ui-kit.md](ui-kit.md).
+- Status: names are final at design review. `MissionState` and `TssLink` exist in [`client/`](../../client/README.md); the other classes are to be written.
 
 ## 1. The interfaces
 

@@ -11,7 +11,7 @@ This is the message contract between the HoloLens client and the laptop backend.
 | Laptop (backend) | Yes, primary | Procedure engine, voice assistant, computer vision |
 | HoloLens (client) | Yes, second link, optional | Display, input, and a fallback copy of the procedure engine |
 
-Both machines read TSS (see [tss-reference.md](tss-reference.md)). The laptop is the authority for procedure state while the headset can reach it. The headset takes over when it cannot, or when the laptop has lost TSS (section 6).
+Both machines read TSS (see [tss-reference.md](../shared/tss-reference.md)). The laptop is the authority for procedure state while the headset can reach it. The headset takes over when it cannot, or when the laptop has lost TSS (section 6).
 
 ## 2. Transport
 
@@ -296,7 +296,7 @@ Payload: `{ "state": { … } }`, a `procedure.state` payload with `"authority": 
 
 ## 5. Procedure definitions
 
-A procedure is a JSON file validated by [`procedures/procedure.schema.json`](../procedures/procedure.schema.json). [`procedures/egress.json`](../procedures/egress.json) is the FY27 sample egress procedure, 26 steps in three sections.
+A procedure is a JSON file validated by [`procedures/procedure.schema.json`](../../procedures/procedure.schema.json). [`procedures/egress.json`](../../procedures/egress.json) is the FY27 sample egress procedure, 26 steps in three sections.
 
 ```json
 {
@@ -394,7 +394,7 @@ A lint in CI checks what the schema cannot:
 | Point | Who decides |
 |---|---|
 | Port, and whether the laptop address is typed in or discovered | Backend and UI |
-| Whether NASA allows the headset's direct TSS link (question 3 in [nasa-questions.md](nasa-questions.md)) | Mission leads |
+| Whether NASA allows the headset's direct TSS link (question 3 in [nasa-questions.md](../shared/nasa-questions.md)) | Mission leads |
 | Whether `goto` should be reachable by the EV at all | Procedures lead |
 | Whether a step ended by `override` or `goto` should set the expected position of its control. Today it does, so an overridden switch is then reported as a deviation. | Procedures lead |
 | What the laptop does when it cannot adopt the headset's state because it lacks that definition or its hash differs | Procedures and Backend |
