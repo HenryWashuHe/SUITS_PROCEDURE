@@ -4,6 +4,8 @@ Code for the laptop backend goes here: the server the headset connects to, the l
 
 Owner: to assign.
 
+Coding agents and new contributors: start with [AGENTS.md](AGENTS.md), the context file for this module.
+
 ## Status
 
 Empty. No code yet.

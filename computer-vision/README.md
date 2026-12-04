@@ -4,6 +4,8 @@ Code for the computer vision module goes here: finding the UIA panel in the head
 
 Owner: to assign.
 
+Coding agents and new contributors: start with [AGENTS.md](AGENTS.md), the context file for this module.
+
 ## Status
 
 Empty. No code yet.

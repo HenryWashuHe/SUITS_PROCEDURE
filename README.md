@@ -13,6 +13,11 @@ Design documents, procedure data and code for the procedure system, one folder p
 | [docs/headset-backend-contract.md](docs/headset-backend-contract.md) | Message contract between the headset and the laptop backend. |
 | [docs/tss-reference.md](docs/tss-reference.md) | What NASA's telemetry server does, read from its source and checked by running it. |
 | [docs/nasa-questions.md](docs/nasa-questions.md) | Questions for the NASA SUITS tech team, for the mission leads to send. |
+| [AGENTS.md](AGENTS.md) | Project context for coding agents and new team members: the three machines, repository map, reading lists per role, ground rules, commands, status. Each module folder has its own: [client/AGENTS.md](client/AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [computer-vision/AGENTS.md](computer-vision/AGENTS.md). The `CLAUDE.md` files only point to them. |
+| [docs/context/mission.md](docs/context/mission.md) | NASA's FY27 scenario and every requirement. |
+| [docs/context/proposal.md](docs/context/proposal.md) | What the team proposed to NASA, per area, and the sprint schedule. |
+| [docs/context/team-workflow.md](docs/context/team-workflow.md) | Development setup, git rules and the design-document process. |
+| [docs/context/decisions.md](docs/context/decisions.md) | What is decided, what is open and who decides, and the milestones. |
 
 ## Procedure data
 
