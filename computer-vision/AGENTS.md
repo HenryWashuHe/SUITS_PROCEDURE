@@ -45,7 +45,7 @@ The schedule (proposal part E and Appendix D):
 
 ## 3. The physical panel
 
-Images used, all NASA's. None is in this repository: the TSS repository has no license file (checked at commit `7dfc42b`), so its photos are linked, not copied.
+Images used, all NASA's. None is in this repository: the TSS repository has no license file (checked at commit `0fa19a4`), so its photos are linked, not copied.
 
 | Image | What it is | How to get it |
 |---|---|---|

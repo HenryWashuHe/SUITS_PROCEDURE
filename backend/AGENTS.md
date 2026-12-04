@@ -6,7 +6,7 @@ How statements are marked here:
 
 | Mark | Meaning |
 |---|---|
-| measured | Observed on a locally built TSS, either in [docs/shared/tss-reference.md](../docs/shared/tss-reference.md) or for this file on 2026-12-04 (section 5). On commit `7dfc42b` unless another commit is named. |
+| measured | Observed on a locally built TSS, either in [docs/shared/tss-reference.md](../docs/shared/tss-reference.md) (on commit `0fa19a4`, 2026-12-04) or for this file on 2026-12-04 (section 5, on commit `7dfc42b` unless another commit is named). |
 | source | Read in NASA's C code, not run. |
 | document | Stated in a document only. |
 | proposal | A draft from the client owner that the backend owner may accept or change. |
@@ -114,24 +114,24 @@ Found by a first reader on 2026-12-04. None of these has an answer in any docume
 
 ## 4. TSS in practice for the laptop
 
-- Full reference, with file and line numbers in NASA's source: [docs/shared/tss-reference.md](../docs/shared/tss-reference.md). Packet layout, message codes, the three interfaces and eight verified test packets are there (sections 1 and 2) and are not repeated here.
-- The reference is written from the client's side. "Our code", "the adapter" and `ISuitTelemetrySource` are the client's. Its facts about TSS hold for any client; its advice on structure does not bind the backend.
+- Full reference, with file and line numbers in NASA's source: [docs/shared/tss-reference.md](../docs/shared/tss-reference.md). Packet layout, message codes, the three interfaces and the verified test packets are there (sections 1 and 2) and are not repeated here.
+- The reference is for every module. Its facts about TSS hold for any client. Where it gives advice on structure it uses the client as its example (`SwitchMapper`, `ISuitTelemetrySource`), and that does not bind the backend.
 - Decided by the repository owner: follow the stream protocol as NASA's C source implements it, not as its README describes it where the two differ.
-- TSS source: https://github.com/SUITS-Techteam/TSS2027. Everything below is for commit `7dfc42b` unless it says otherwise. NASA's `main` was at `0fa19a4` (2026-12-03) on 2026-12-04. What changed there: [decisions.md, section 5](../docs/context/decisions.md#5-corrections-waiting-on-the-existing-documents).
+- TSS source: https://github.com/SUITS-Techteam/TSS2027. The reference describes commit `0fa19a4` (2026-12-03), rechecked on 2026-12-04. The runs made for this file (section 5) were on `7dfc42b`; where the newer build differs, the text says so. What changed between the two: [decisions.md, section 5](../docs/context/decisions.md#5-corrections-waiting-on-the-existing-documents).
 
 ### What trips a laptop client
 
-- **Checks on received packets.** Validate by size (at least 11 bytes), length field and checksum. Do not require device ID 15 on what you receive: an Ack carries 15, telemetry carries the source device (1 DCU, 2 UIA; measured). The reference's sentence "Apply the same checks to packets you receive" reads otherwise. The client's `PacketCodec.TryDecode` accepts any device ID and `TssLink` checks 15 on Acks only.
+- **Checks on received packets.** Validate by size (at least 11 bytes), length field and checksum. Do not require device ID 15 on what you receive: an Ack carries 15, telemetry carries the source device (1 DCU, 2 UIA; measured). The client's `PacketCodec.TryDecode` accepts any device ID and `TssLink` checks 15 on Acks only.
 - **Identity is the source IPv4 address.** Two programs on one address are one device to TSS, and telemetry goes to whichever sent a valid packet last (measured). A backend and a Unity editor on the same laptop take each other's telemetry. The laptop and the headset need different addresses.
-- **Subscriptions belong to the group.** With the headset on its own TSS link and in the same group, the headset's Subscribe or Unsubscribe changes what the laptop receives, and the reverse (source).
+- **Subscriptions belong to the group.** With the headset on its own TSS link and in the same group, the headset's Subscribe or Unsubscribe changes what the laptop receives, and the reverse (measured with two devices).
 - **Resubscribe every few seconds.** A TSS restart, staff moving the group, or staff toggling the web page clears subscriptions silently. A restart also resets every team's switches, position and payload progress.
-- **Cadence.** Full state of each subscribed device about every 1.1 to 1.2 s on an idle server, faster and irregular while a browser has the web page open (measured).
-- **SPM telemetry** is 31 data bytes on `7dfc42b` and 32 on `0fa19a4` (measured). Accept both.
+- **Cadence.** Full state of each subscribed device about every 1.2 s on an idle server, a little faster while requests arrive, HTTP or UDP, for example about every 1.1 s with the web page open (measured). Single much shorter gaps were seen under POST load.
+- **SPM telemetry** is 32 data bytes on `0fa19a4` and was 31 on `7dfc42b` (both measured). Accept both.
 - Do not use the example Subscribe packet in NASA's README: its length field is wrong. The Ack example was also wrong at `7dfc42b` and is corrected at `0fa19a4`.
 
 ### More test packets
 
-Whole datagrams captured from a local TSS on 2026-12-04, with the timestamps TSS sent. Each passes the length and checksum checks. They add to the eight in the [reference](../docs/shared/tss-reference.md#2-stream-protocol-udp-14141), which has no DCU packet and no packet with a switch set.
+Whole datagrams captured from a local TSS on 2026-12-04, with the timestamps TSS sent. Each passes the length and checksum checks. They add to the packets in the [reference](../docs/shared/tss-reference.md#2-stream-protocol-udp-14141).
 
 | Packet | Build | Hex |
 |---|---|---|
@@ -148,19 +148,19 @@ Whole datagrams captured from a local TSS on 2026-12-04, with the timestamps TSS
 - NASA has not said which route teams may use: question 1 in [docs/shared/nasa-questions.md](../docs/shared/nasa-questions.md). The same question asks for the team number, which sets the legacy port. Locally, team 0 and port 14142 work (section 5). The mission description also promises a Unity/Unreal plugin, and the TSS repository contains none (question 2).
 - Decided by the repository owner for the shared design and the client: no transport is chosen for suit telemetry until NASA answers. On the client the choice sits behind `ISuitTelemetrySource` (not written). How the backend isolates the choice is its owner's decision.
 - Until then the contract expects `suit`, `error` and `eva` in `state.mission` to be `null` when the sender has no source (contract 4.2).
-- Cost of the legacy route: TSS answers one request per loop pass, about one reply every 1.1 s (measured, in the reference). Three sections, for example telemetry, errors and position, therefore take over 3 s per round.
+- Cost of the legacy route: TSS answers one request per team port per loop pass, about one reply every 1.1 s when requests are sent back to back (measured, in the reference). Three sections, for example telemetry, errors and position, therefore take over 3 s per round.
 - The data itself: the template is `data/EVA.json` in the TSS repository, and a team's live copy is `GET /data/instances/<team>/EVA.json`. Sections and keys (source): `telemetry` (23 keys, listed in reference [section 4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation)), `status` (`started`), `error` (`fan_error`, `oxy_error`, `power_error`, `scrubber_error`), `imu` (`posx`, `posy`, `heading`), `uia` and `dcu` (six keys each, section 5), `ssu`, `spm`, `spec`.
 
 ### Defects in TSS that affect an engine
 
 | Defect | Effect | State |
 |---|---|---|
-| DCU battery byte (byte 0) is always 0 on `7dfc42b` | "BATT – UMB" and "BATT – LOCAL" cannot be verified. Reading 0 as `LOCAL` would pass a step falsely, so the client reports `dcu.batt` as `UNKNOWN`. | measured on `7dfc42b`. Fixed upstream: on `0fa19a4` byte 0 follows `dcu.batt` (measured). Whether 1 means UMB is NASA question 5. |
+| DCU battery byte (byte 0) is always 0 on builds before `0fa19a4` | On such a build "BATT – UMB" and "BATT – LOCAL" cannot be verified, and reading 0 as `LOCAL` would pass a step falsely. A packet does not say which build sent it. The client still reports `dcu.batt` as `UNKNOWN` by default. | measured on `7dfc42b`. Fixed in `0fa19a4`: byte 0 follows `dcu.batt`, 0 on the LOCAL side and 1 on the UMB side of the web page switch (measured). What the physical DCU sends is NASA question 5. |
 | Polarity of DCU OXY, FAN and CO2 | NASA's sources disagree on whether 0 is PRI or SEC. The reference follows the TSS web page: 0 is PRI (for CO2: A, an assumption). NASA's answer may flip it. Suggestion: keep the mapping in one place, as the client does in `SwitchMapper`. | undecided, NASA question 6 |
-| The simulation ignores every UIA and DCU switch | Venting, tank fill and suit pressurization never run. Telemetry does not react to the procedure. | measured on `7dfc42b`. The inverted checks are unchanged in the source of `0fa19a4`. |
+| The simulation ignores every UIA and DCU switch | Venting, tank fill and suit pressurization never run. Telemetry does not react to the procedure. | measured on `0fa19a4` and on `7dfc42b` |
 | Tank pressure is storage × 30, capped at 3000 psi | "> 3000 psi" can never pass. `egress.json` uses `>= 2950`. | measured |
 | Values read 0 until the EVA is started | Tank pressures, suit pressures and heart rate are 0 before start and after reset. `< 10 psi` would pass on those zeros without the `eva.started` condition. | measured |
-| Switch values can arrive as numbers | A switch written over HTTP as `1` is stored as the number 1, not `true`. | in the reference, not marked measured there |
+| Switch values can arrive as numbers | A switch written over HTTP as `1` is stored as the number 1, not `true`. The stream still sends 1 for it. A word such as `True` or `on` is stored as text and the stream sends 0. | measured |
 | Several values sit outside NASA's ranges | For example `coolant_storage` 0 and `suit_pressure_oxy` 0, permanently. Range alerts would fire on this build. | measured |
 
 Details and more defects: reference sections [3](../docs/shared/tss-reference.md#3-uia-and-dcu-data) and [4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation).
@@ -172,12 +172,13 @@ From the reference, [section 5](../docs/shared/tss-reference.md#5-other-interfac
 - Never send legacy command 2020.
 - Never use any `spec.*` route over HTTP. `eva.spec.*` is safe.
 - Always send an exact `Content-Length: ` header on a POST. `curl -d` does.
-- Never send an 8-byte legacy request to port 14141. Commands 1 to 6 register your address as a NASA peripheral.
+- Never send a legacy request (8 bytes or longer) to port 14141. Commands 1 to 6 and 15 register your address in the staff device list (measured); 3003 and 3004 do too (read, not run).
+- Never send legacy command 3003 or 3004 to a team port. They replace the team's whole `spm` or `ssu` section and switch TSS's own simulation of that device off for the team (read, not run).
 - Writes (HTTP POST, legacy commands 2001 to 2019) are for test scripts only, never for the app.
 
 ## 5. Run TSS locally and drive it without hardware
 
-Every command in this section was run for this file on 2026-12-04, on Linux, against a scratch copy of TSS at commit `7dfc42b`. The output shown is what was seen. The code blocks were then extracted from this file and run once more as printed.
+Every command in this section was run for this file on 2026-12-04, on Linux, against a scratch copy of TSS at commit `7dfc42b`. The output shown is what was seen. The code blocks were then extracted from this file and run once more as printed. They were not repeated as printed on `0fa19a4`. That commit also builds with `./build.bat` (measured), and the one difference known in the output below is DCU byte 0 after the BATT POST.
 
 - Needs: `git`, `gcc` (`build.bat` is one `gcc` command), Python 3, `curl`. The headless start also uses `mkfifo` and `stdbuf` (GNU coreutils 9.4 here).
 - Not run: the public `git clone`, since the copy came from a local clone, and anything on macOS or Windows. The team develops on Macs ([team-workflow.md, section 1](../docs/context/team-workflow.md#1-who-develops-where)). The reference says TSS builds on macOS with `./build.bat` (document). On a Mac the terminal start below needs neither `mkfifo` nor `stdbuf`; whether a Mac has `stdbuf` was not checked.
@@ -374,26 +375,26 @@ Answered `304`. Afterwards `status.started` was `false` and `oxy_pri_pressure` a
 
 Test ideas, not design. The numbers come from [procedures/egress.json](../procedures/egress.json), counted by script, set against the TSS reference.
 
-### The 26 egress steps against TSS build 7dfc42b
+### The 26 egress steps against TSS
 
-| Kind | Steps | Count | Can TSS build `7dfc42b` verify it |
+| Kind | Steps | Count | Can TSS verify it |
 |---|---|---|---|
 | UIA switch steps | `connect.2`, `connect.4`, `prep_o2.1`, `.3`, `.5`, `.7`, `.9`, `.11`, `end_depress.2`, `.4` | 10 | Yes, from the stream, when the switch is flipped on the TSS web page or by `POST /`. |
 | DCU COMM and PUMP | `end_depress.6`, `.8` | 2 | Yes, from the stream. |
 | DCU OXY, FAN, CO2 | `prep_o2.4`, `.8`, `.12`, `end_depress.5`, `.7`, `.9` | 6 | Yes against the web page, with the polarity assumption (0 is PRI or A). Wrong if NASA's answer is the opposite. |
-| DCU BATT | `connect.3`, `end_depress.3` | 2 | No on `7dfc42b`: the byte is always 0, so `dcu.batt` is `UNKNOWN`, the step is `blocked`, and the EV confirms by hand. On NASA's `0fa19a4` the byte follows `dcu.batt` (measured); whether 1 means UMB is NASA question 5. |
+| DCU BATT | `connect.3`, `end_depress.3` | 2 | On `0fa19a4`: yes, from the stream, for a reader that trusts byte 0 (0 LOCAL, 1 UMB; measured against the web page). On `7dfc42b`: no, the byte is always 0. With the client's default the battery is `UNKNOWN` on either build, the step is `blocked`, and the EV confirms by hand. |
 | Wait steps (actor `HMD`) | `prep_o2.2`, `.6`, `.10`, `end_depress.1` | 4 | No. They read `suit.*`, which the stream does not carry, and the simulation ignores the switches. See the note below. |
 | Manual steps | `connect.1`, `end_depress.10` | 2 | Never. TSS has no field for the umbilical. The EV confirms. |
 
-Total on `7dfc42b`: 12 of the 26 steps can be verified from the stream with no assumption (the UIA steps, COMM and PUMP), 18 with the polarity assumption. The other 8 (BATT, wait and manual steps) need the EV's confirmation.
+Total on `7dfc42b`: 12 of the 26 steps can be verified from the stream with no assumption (the UIA steps, COMM and PUMP), 18 with the polarity assumption. The other 8 (BATT, wait and manual steps) need the EV's confirmation. On `0fa19a4` the two BATT steps can join them when byte 0 is trusted: 14 and 20, leaving 6.
 
-Note on the wait steps. "Tanks < 10 psi" and "suit pressure = 4" never become true on this build. The two `>= 2950` conditions can be true just after the EVA is started, because the tanks start near 3000 psi and only drain (2997 psi measured 3 s after start). That is a pass that has nothing to do with the O2 switches, so it is not a verification. Rehearsing egress therefore needs mock mission data, which nobody is named to build (section 2). Rates for a mock are in reference [section 4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation).
+Note on the wait steps. "Suit pressure = 4" never becomes true, and "Tanks < 10 psi" only after more than two hours of draining (calculated in the reference). The two `>= 2950` conditions are true just after the EVA is started, for the first 128 ticks (calculated in the reference; about 2.5 minutes), because the tanks start near 3000 psi and only drain (2997 psi measured a few seconds after start). That is a pass that has nothing to do with the O2 switches, so it is not a verification. Rehearsing egress therefore needs mock mission data, which nobody is named to build (section 2). Rates for a mock are in reference [section 4](../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation).
 
-Physical hardware: on `7dfc42b` a physical BATT or COMM switch, or any of the four EV-1 UIA switches for EMU PWR, OXYGEN, WATER SUPPLY and WATER WASTE, cannot change what teams read (NASA question 10). NASA's `0fa19a4` rewrites that command table: 2001 to 2004, 2011 and 2013 now name keys that exist (source, not run).
+Physical hardware: on `7dfc42b` a physical BATT or COMM switch, or any of the four EV-1 UIA switches for EMU PWR, OXYGEN, WATER SUPPLY and WATER WASTE, could not change what teams read. NASA rewrote that command table in commit `e8b12b6` (2026-11-23), and it is the same at `0fa19a4`: on a team port, legacy commands 2001 to 2004 and 2009 to 2016 set all twelve switches (measured). How the physical devices will send them is NASA question 10.
 
 ### Behaviours worth a test case each
 
-- `UNKNOWN` never matches. `dcu.batt` `UNKNOWN` blocks `connect.3`, and a raw 0 never satisfies `end_depress.3` ("BATT – LOCAL").
+- `UNKNOWN` never matches. `dcu.batt` `UNKNOWN` blocks `connect.3`. While the battery byte is not trusted (the client's default, and the only safe reading on a build before `0fa19a4`), a raw 0 does not satisfy `end_depress.3` ("BATT – LOCAL").
 - Stale data. A group older than its `stale_after_ms` blocks the step at the moment it goes stale, without a new update, and restarts any hold.
 - Zeros before the EVA starts. `prep_o2.2` (`< 10` psi) does not pass on the zeros TSS reports before start.
 - Steps already true when they become current. `end_depress.5` to `.9` are five "Verify" steps. With the DCU in its reset positions they all hold, so under the contract's section 5 they complete in one pass with one `procedure.state`.
@@ -439,7 +440,7 @@ All decisions and open items: [docs/context/decisions.md](../docs/context/decisi
 Suggestions only. The backend owner decides.
 
 - Suggestion: run TSS locally with the commands in section 5 and watch a switch flip arrive.
-- Suggestion: check your stream decoder against the eight verified packets in the reference and the six in section 4.
+- Suggestion: check your stream decoder against the verified packets in the reference and the six in section 4.
 - Suggestion: load `procedures/egress.json`, validate it against the schema, and compare its definition hash with the one in section 6.
 - Suggestion: read the contract end to end and send the client owner a list of what you would change, before writing server code.
 
