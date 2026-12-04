@@ -4,3 +4,6 @@ client/dotnet/bin/
 client/dotnet/obj/
 client/dotnet/bin~/
 client/dotnet/obj~/
+
+# NASA TSS clone, build and run state made by tools/tss/tss.sh
+.tss/

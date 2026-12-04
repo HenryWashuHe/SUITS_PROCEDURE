@@ -85,7 +85,13 @@ Run the client unit tests (needs the .NET SDK 8.0 and, the first time, access to
 dotnet test client/dotnet/Suits.Client.sln
 ```
 
-Run TSS locally and drive it without hardware: [backend/AGENTS.md](backend/AGENTS.md), section 5. Integration tests against a real TSS: [client/README.md](client/README.md#integration-tests-against-a-real-tss).
+Run NASA's TSS locally, ready for a client (clones, builds, starts, registers this machine, starts the EVA, verifies telemetry; run on Linux only so far):
+
+```bash
+tools/tss/tss.sh up
+```
+
+Its other commands and troubleshooting: [tools/tss/README.md](tools/tss/README.md). The same steps by hand: [backend/AGENTS.md](backend/AGENTS.md), section 5. Integration tests against a real TSS: [client/README.md](client/README.md#integration-tests-against-a-real-tss).
 
 ## 6. What is verified and what is not
 
