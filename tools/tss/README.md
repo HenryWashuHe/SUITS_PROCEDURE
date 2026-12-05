@@ -17,7 +17,7 @@ Run it again whenever you are unsure of the state. It skips what is already done
 ## What the output means
 
 ```text
-[1/8] TSS source: <repository>/.tss/src at 7dfc42b
+[1/8] TSS source: <repository>/.tss/src at 0fa19a4
 [2/8] Build: compiling with gcc
 [3/8] Start: TSS started in the background (pid 10520)
 [4/8] Address: TSS answers on 192.0.2.2:14141
@@ -89,7 +89,7 @@ Everything is under `.tss/` at the repository root, which git ignores. Delete th
 
 | Path | Content |
 |---|---|
-| `.tss/src/` | The script's own clone of https://github.com/SUITS-Techteam/TSS2027 at commit `7dfc42b`, the version the team's documents describe. TSS rewrites `data/groups.json` and `data/instances/` inside its source folder while it runs; that is why it gets its own clone. |
+| `.tss/src/` | The script's own clone of https://github.com/SUITS-Techteam/TSS2027 at commit `0fa19a4` (2026-12-03), the version the team's documents describe. TSS rewrites `data/groups.json` and `data/instances/` inside its source folder while it runs; that is why it gets its own clone. |
 | `.tss/build/server.exe` | The compiled server. Rebuilt only when it is missing, the commit changed or a source file is newer. |
 | `.tss/build/ssu_sim.c` | The corrected copy of one TSS source file that the build uses (see Requirements). |
 | `.tss/run/tss.log` | TSS's output. The previous run is `tss.log.previous`. |
@@ -100,7 +100,7 @@ Environment variables:
 | Variable | Effect |
 |---|---|
 | `TSS_TEAM` | Team number when `--team` is not given. |
-| `TSS_COMMIT` | Check out this commit instead of `7dfc42b`. Run `down` first. |
+| `TSS_COMMIT` | Check out this commit instead of `0fa19a4`, for example `TSS_COMMIT=7dfc42b` for the build the documents described before 2026-12-04. Run `down` first. |
 | `TSS_DIR` | Use this existing TSS checkout instead of `.tss/src/`. The script never fetches, checks out, restores or edits anything in it. It compiles it into `.tss/build/` and runs TSS inside it, and a running TSS writes `data/groups.json` and `data/instances/` there. Run `down` first: while a TSS is running, `up` keeps using that one and warns. |
 | `TSS_REPO` | Clone from this URL or path instead of GitHub. |
 | `TSS_CC` | Build with this compiler instead of `gcc` or `cc`. Used only when a build is needed; remove `.tss/build/` to force one. |
@@ -116,7 +116,7 @@ The script talks only to the TSS it started, on this machine's own address. Ther
 | TSS binds one address, and it is not `localhost` unless the machine has no other IPv4 address (Wi-Fi off) | Use the address `up` prints, not `127.0.0.1`. TSS picks the last non-loopback IPv4 address it finds, so the address changes with the network you are on. If you change networks, run `down` and `up`. | [Running TSS for development](../../docs/shared/tss-reference.md#running-tss-for-development) |
 | About 1.2 s between updates | TSS does everything in one loop that takes about 1.2 s. Telemetry packets arrive that far apart, a flipped switch shows up in the stream up to 1.2 s later, and each command of this script waits about a second per request. | [Behaviour](../../docs/shared/tss-reference.md#behaviour) |
 | The simulation ignores switches | `set` changes the switch states that the stream and `EVA.json` report. Suit telemetry does not react: tanks do not vent or fill, and the suit does not pressurize. Rehearsing those steps needs a mock. | [Section 4](../../docs/shared/tss-reference.md#4-suit-telemetry-and-the-simulation) |
-| The DCU battery byte in the stream is always 0 | `set dcu.batt true` changes `EVA.json`, but byte 0 of the DCU packet stays 0. Seen again here: after `set dcu.batt true` and `set dcu.pump true` the DCU packet was `000000000100`. | [DCU, device 1](../../docs/shared/tss-reference.md#dcu-device-1) |
+| The DCU battery byte is live only from `0fa19a4` | On the default build, `set dcu.batt true` changes `EVA.json` and byte 0 of the DCU packet: after `set dcu.batt true` and `set dcu.pump true` the DCU data was `010000000100` (measured 2026-12-05). On builds before `0fa19a4`, such as `TSS_COMMIT=7dfc42b`, byte 0 stays 0: the same two commands gave `000000000100`. A packet does not say which build sent it. | [DCU, device 1](../../docs/shared/tss-reference.md#dcu-device-1) |
 | A device is its IP address | A client on this machine is the same device as this script. `up` sends a packet itself, so a running client loses the stream until its next Subscribe; clients should resend Subscribe every few seconds anyway. `status`, `get`, `set` and `restart-eva` use HTTP only and do not disturb a client. A headset has its own address: after it sends its first packet, put it in group A on the web page. | [Behaviour](../../docs/shared/tss-reference.md#behaviour) |
 | A restart resets every team | After `down` and `up`, switches, position and payload progress are back at defaults. Device and team assignments survive. | [Behaviour](../../docs/shared/tss-reference.md#behaviour) |
 | `304` means nothing | TSS answers `304` to a write whether or not it changed anything. That is why `set` and `restart-eva` read the value back. | [HTTP](../../docs/shared/tss-reference.md#http-tcp-14141) |
@@ -141,7 +141,7 @@ The script talks only to the TSS it started, on this machine's own address. Ther
 
 ## Tested on
 
-Run for this file on 2026-12-04 on Linux only: Ubuntu 24.04, bash 5.2, gcc 13.3, curl 8.5, Python 3.13, git 2.43, in a sandbox with one network interface. TSS commit `7dfc42b` was cloned from GitHub. From an empty state, these ran and passed: `up`, `status`, `set uia.eva_power true`, `get uia`, `restart-eva`, `up` again, `down`, `down` again, `up --team 3`, `status`, `down`. `shellcheck` 0.9.0 reports nothing.
+Run for this file on 2026-12-04 on Linux only: Ubuntu 24.04, bash 5.2, gcc 13.3, curl 8.5, Python 3.13, git 2.43, in a sandbox with one network interface. TSS commit `7dfc42b`, the default at that time, was cloned from GitHub. From an empty state, these ran and passed: `up`, `status`, `set uia.eva_power true`, `get uia`, `restart-eva`, `up` again, `down`, `down` again, `up --team 3`, `status`, `down`. `shellcheck` 0.9.0 reports nothing.
 
 Also run here:
 
@@ -153,4 +153,4 @@ Also run here:
 
 Not run: macOS, and bash 3.2. The script avoids bash 4 features and GNU-only options, but that was checked by reading it, not by running it. From reading or from Apple's documents, not from a test: the macOS firewall row, the Command Line Tools check, the Apple clang version numbers, how macOS orders its adapters, and whether Terminal still asks about `server.exe` when a window is closed. The first person to run it on a Mac should replace this paragraph with what happened.
 
-NASA's repository has moved on: on 2026-12-04 its `main` was at `0fa19a4`. `TSS_COMMIT=0fa19a4 tools/tss/tss.sh up` built and verified here, and nothing else about that version was checked. The team's documents describe `7dfc42b`, so that stays the default.
+The default commit changed to `0fa19a4` on 2026-12-05, after the team's documents were rechecked against it. With that default, on the same Linux machine with gcc 13.3 and from an empty state, these ran and passed: `up`, `status`, `set uia.eva_power true`, `set dcu.batt true`, `get dcu`, the refusal of `set dcu.batt True`, `restart-eva`, `up` again, `down`, `down` again. The compiler, adapter, `TSS_DIR` and failure cases listed above were run with `7dfc42b` and not repeated; `build.bat` is the same file at both commits, and `ssu_sim.c` has the same declaration after `case SSU_OFF:`.

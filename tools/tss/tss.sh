@@ -16,8 +16,9 @@ set -euo pipefail
 # Settings
 # ----------------------------------------------------------------------------------------------
 
-# The TSS version the team's documents describe. TSS_COMMIT in the environment overrides it.
-TSS_PINNED_COMMIT="7dfc42b"
+# The TSS version the team's documents describe (NASA's commit of 2026-12-03). TSS_COMMIT in the
+# environment overrides it.
+TSS_PINNED_COMMIT="0fa19a4"
 # Where TSS is cloned from. TSS_REPO in the environment overrides it (a fork or a local mirror).
 TSS_REPO_URL="https://github.com/SUITS-Techteam/TSS2027"
 # The compile line of TSS's own build.bat at the pinned commit, without compiler and output name.
