@@ -33,6 +33,12 @@ Check a procedure file against the schema:
 python3 -c "import json, jsonschema; jsonschema.validate(json.load(open('procedures/egress.json')), json.load(open('procedures/procedure.schema.json')))"
 ```
 
+## Tools
+
+| Tool | What it does |
+|---|---|
+| [tools/tss/tss.sh](tools/tss/README.md) | One command, `tools/tss/tss.sh up`, to run NASA's telemetry server (TSS) on your machine: it gets and builds TSS, starts it, registers your machine as a team device, starts the EVA and checks that telemetry arrives. Also `status`, `set`, `get`, `restart-eva` and `down`. |
+
 ## Modules
 
 One folder per module, matching the three tabs of the team's Design Docs file.
