@@ -168,7 +168,7 @@ TSS_HOST=192.168.1.20 dotnet test client/dotnet/Suits.Client.sln --filter Catego
 
 ### Running TSS locally
 
-TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `7dfc42b`; NASA's `main` has moved on, see [decisions.md](decisions.md#5-corrections-waiting-on-the-existing-documents), section 5). Commands that were run, including a start without a terminal and device assignment by `curl` in place of the web page: [backend/AGENTS.md](../../backend/AGENTS.md), section 5. Notes: [tss-reference.md](../shared/tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
+TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes are for commit `0fa19a4`, rechecked on 2026-12-04; what changed since `7dfc42b`: [decisions.md](decisions.md#5-corrections-waiting-on-the-existing-documents), section 5). Commands that were run, including a start without a terminal and device assignment by `curl` in place of the web page: [backend/AGENTS.md](../../backend/AGENTS.md), section 5. Notes: [tss-reference.md](../shared/tss-reference.md), section 5, "Running TSS for development". Three facts that cost time when missed:
 
 - TSS binds one network address and prints it. It does not answer on `localhost` unless the machine has no other IPv4 address.
 - Until a device is assigned to a group and a team on the TSS web page, every Subscribe is answered "not assigned".

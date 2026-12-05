@@ -18,7 +18,7 @@ Unity package `com.lunarlions.suits.client` (version 0.1.0, Unity 2022.3), one a
 | `dotnet/` | | Project files that build and test the same sources without Unity |
 
 - Verified: `dotnet test client/dotnet/Suits.Client.sln` passes 379 tests. Three more are explicit integration tests against a real TSS and are skipped in a normal run.
-- Owner's run: the three integration tests passed against a locally built TSS.
+- Owner's run: the three integration tests passed against a locally built TSS. They passed again against a build of TSS commit `0fa19a4` on 2026-12-04.
 - The package has no `.meta` files yet and declares no package dependencies.
 
 Not in the package: the procedure engine, `ProcedureSession`, `BackendLink`, alert rules, view models, the six interfaces of [client-api.md](../docs/client/client-api.md), and anything that references Unity or MRTK3.
@@ -100,7 +100,7 @@ Things that are open and shape this work ([decisions.md](../docs/context/decisio
 - Where the Unity project lives is undecided, so no folder exists for Unity-dependent code.
 - The design plans Newtonsoft JSON for parsing. Whether it works in the headset build is an open check.
 - Milestones M1 to M3 have no owner assigned.
-- NASA's TSS moved to commit `0fa19a4` on 2026-12-03. On a build of it DCU byte 0 follows `dcu.batt` and SPM telemetry is 32 bytes (measured 2026-12-04). `SpmTelemetry` already accepts 31 and 32 bytes. `SwitchMapper.BatteryByteTrusted` still defaults to false, which stays correct until NASA says which value means UMB (question 5). The codec and link have not been run against that build. Details: [decisions.md, section 5](../docs/context/decisions.md#5-corrections-waiting-on-the-existing-documents).
+- NASA's TSS moved to commit `0fa19a4` on 2026-12-03, and the TSS reference now describes that commit. On a build of it DCU byte 0 follows `dcu.batt` (0 on the LOCAL side, 1 on the UMB side of the web page switch) and SPM telemetry is 32 bytes (measured 2026-12-04). `SpmTelemetry` already accepts 31 and 32 bytes. `SwitchMapper.BatteryByteTrusted` still defaults to false. That is safe on any build: a server older than `0fa19a4` sends 0 in both positions, and NASA has not confirmed what the physical DCU sends (question 5). Whether to change the default is open. The three integration tests passed against that build. Comments in `DcuRaw.cs`, `SwitchMapper.cs` and `SpmTelemetry.cs` still call the `7dfc42b` behaviour "the current TSS". Details: [decisions.md, section 5](../docs/context/decisions.md#5-corrections-waiting-on-the-existing-documents).
 
 ## 6. Never run
 

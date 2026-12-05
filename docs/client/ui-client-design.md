@@ -190,7 +190,7 @@ The headset does not change the payload-device subscription while the laptop is 
 - "Confirm" is spoken as the step advances.
 - Zero suit values before the EVA starts raise no alert and pass no wait step.
 
-**Integration test:** With a real TSS, flip the egress switches in order on its web page. The UIA switch steps and the DCU steps TSS can report complete without confirmation. The four wait steps and the battery steps cannot be verified against the current TSS (its stream protocol carries no suit telemetry, its simulation ignores switches, and the DCU battery byte is always 0), so they are exercised with the mock feed.
+**Integration test:** With a real TSS, flip the egress switches in order on its web page. The UIA switch steps and the DCU steps TSS can report complete without confirmation. The four wait steps and the battery steps cannot be verified against the current TSS (its stream protocol carries no suit telemetry, its simulation ignores switches, and the client does not trust the DCU battery byte, which was always 0 before TSS commit `0fa19a4`), so they are exercised with the mock feed.
 
 **Metrics / validation:** Frame rate on device; flip-to-step, message-to-redraw and takeover times; egress time and wrong steps in the January test.
 

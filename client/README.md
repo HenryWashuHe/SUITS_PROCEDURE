@@ -25,7 +25,7 @@ Main types:
   - `State` keeps what TSS last said, so it does not show that TSS has gone silent. `IsAnswering` does: it turns false when no valid packet has arrived for three re-subscribe intervals (9 s). Show "no reply from TSS" from it.
   - A packet is processed by the first `Tick` after it arrived and counts as old as the gap between the two Ticks (`ReceiveWindow`). After a stall or a suspend the backlog is therefore old data, and goes stale, instead of passing for fresh.
   - `Reset()` starts the link over; see [After the app is suspended](#after-the-app-is-suspended).
-- `SwitchMapper` is the only place that knows NASA's byte meanings. Two settings hold the open questions: `DcuPolarity` (default: 0 is PRI or A) and `BatteryByteTrusted` (default false: `dcu.batt` is always `UNKNOWN`, because TSS always sends 0 for that byte).
+- `SwitchMapper` is the only place that knows NASA's byte meanings. Two settings hold the open questions: `DcuPolarity` (default: 0 is PRI or A) and `BatteryByteTrusted` (default false: `dcu.batt` is always `UNKNOWN`. TSS builds before commit `0fa19a4` send 0 for that byte whatever the switch says. From `0fa19a4` the byte follows the switch (measured); the default has not been changed).
 - `MissionState` keeps, per group (`uia`, `dcu`, `suit`, `error`, `eva`), the freshest sample from any source, with its source and age. `TryGetField("uia.o2_vent", now, out value)` reads a field for the procedure engine; `value.IsKnown` is false when the group has no data, is stale, or the switch is `UNKNOWN`. `Clear()` forgets every sample.
 
 Wiring, as an app root would do it:
