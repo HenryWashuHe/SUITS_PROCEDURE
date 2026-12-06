@@ -35,6 +35,18 @@ Nov 29, 2026 · Kai
 
 **Definition of success:** Error injected in TSS → correct alert + fix on the HL2 within 1 s.
 
+**What it looks like (proposal mockups):** frames from "Final Proposal Mockups" in the UI subteam's Figma file (October 2026), exported 2026-12-05 at 1440 × 936. Added to this copy only; not in the Google Doc tab. Figma stays the source. The "SUIT" panel in the top-left corner is the constants strip.
+
+| Frame | Shows | Not final yet |
+|---|---|---|
+| <img src="img/ui-mockups/egress-step.jpg" width="420" alt="Egress step with the constants strip"> | Constants strip during egress: O2, suit pressure, heart rate · value, unit, trend word ("slow drop", "Steady"), range bar with a tick · header = overall level ("Nominal") | Step text "Turn top knob clockwise to 2" is a placeholder (the TSS DCU has switches) |
+| <img src="img/ui-mockups/warning-wrong-switch.jpg" width="420" alt="Wrong-switch warning"> | Warning pop-up in the centre: red, icon, title, one-line fix ("Flip the switch back up.") | Title still says "top knob" · minimized edge state and alert list (must-have 3) not drawn |
+| <img src="img/ui-mockups/low-o2-tile.jpg" width="420" alt="O2 tile out of range"> | A value out of range: the O2 tile turns red at 19 % (NASA's minimum for O2 storage is 20 %) | Header still says "Nominal" · heart-rate value blank · no Caution colour or greyed-out state drawn · round buttons = hand menu, not this feature |
+| <img src="img/ui-mockups/navigation.jpg" width="420" alt="Navigation with the strip"> | Strip stays in the same corner while navigating | Map, timeline and route markers belong to navigation |
+| <img src="img/ui-mockups/poi-task.jpg" width="420" alt="POI task with the strip"> | Strip stays in place during POI work, next to the geology and XRF panels | Heart-rate value blank |
+
+Dark-green panel bodies will look nearly transparent on the additive display; check on the HL2 in low light ([ui-kit.md](ui-kit.md), section 5). Backgrounds are placeholder photos.
+
 ## 3. Proposed Architecture & Data Flow
 
 **Architecture diagram:** embedded in the Google Doc.
