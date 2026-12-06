@@ -174,6 +174,26 @@ TSS source: https://github.com/SUITS-Techteam/TSS2027 (this repository's notes a
 - Until a device is assigned to a group and a team on the TSS web page, every Subscribe is answered "not assigned".
 - TSS exits when its standard input closes, so start it from a terminal that stays open, or give it a pipe as the backend page shows.
 
+### Unity from the command line (client owner's Mac)
+
+Stated, not run for this page: on 2026-12-06 the client owner's Mac has the Unity CLI, version `1.0.0-beta.13`, at `~/.unity/bin/unity`. What follows is copied from its help output. No command was run beyond starting it, and which Unity editors are installed on that Mac is not recorded. The repository still holds no Unity project (section 3), so there is nothing to point it at yet.
+
+| Command | What its help says |
+|---|---|
+| `unity open [project]` | Open a Unity project with the correct Editor version |
+| `unity test [project]` | Run a project's EditMode/PlayMode tests in the editor and write a results report |
+| `unity recompile` | Recompile a running Editor's scripts and report compile errors |
+| `unity build [project]` | Build a Unity project from the command line. Spawns the editor in batch mode |
+| `unity run [project]` | Run a Unity project in batch mode and forward args to the editor |
+| `unity status` | Show live state of every connected Unity Editor (port, project, version, PID, state) |
+| `unity install [version]`, `unity install-modules`, `unity editors` | Install an editor, install or list its modules, manage editors |
+| `unity command`, `unity list` | Execute commands on a connected Unity Editor, or list the ones its Pipeline package registers |
+| `unity mcp`, `unity setup`, `unity skill show` | MCP configuration for the Unity Editor, set up coding agents, print a task-oriented guide to the CLI |
+
+- For scripts and agents the help lists `--json` (or `--format json`), `--non-interactive`, `--no-banner` and `--quiet`.
+- An agent working on that Mac should read `unity skill show` before using the CLI. Nothing here was tested.
+- What it could close: the first row of "Never run" in [client/AGENTS.md](../../client/AGENTS.md), section 6 (import `client/` into a Unity 2022.3.62f2 project and run the EditMode tests). The version rule of section 2 still holds: 2022.3.62f2 only.
+
 ## 10. Team rhythm
 
 Source: the proposal, part F (see [proposal.md](proposal.md), section 11).

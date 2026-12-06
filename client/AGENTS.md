@@ -74,7 +74,7 @@ TSS_HOST=<address TSS prints at start> dotnet test client/dotnet/Suits.Client.sl
 
 - TSS identifies a device by its IP address and replies to one port per address. Stop any other TSS client on the same machine first.
 - The integration tests only send Subscribe. Keep it that way: the app never writes to TSS.
-- The Unity Test Runner path (EditMode) is described in the README and has never been run.
+- The Unity Test Runner path (EditMode) is described in the README and has never been run. The client owner's Mac has the Unity CLI, whose help lists `unity test [project]` for EditMode tests (stated, not run): [team-workflow.md](../docs/context/team-workflow.md#unity-from-the-command-line-client-owners-mac), section 9.
 
 ## 5. What comes next
 
